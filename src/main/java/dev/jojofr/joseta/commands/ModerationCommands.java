@@ -211,7 +211,7 @@ public class ModerationCommands {
     public void warn(SlashCommandInteractionEvent event,
                      @Option(description = "Le membre à avertir.", required = true) Member member,
                      @Option(description = "La raison de l'avertissement.") String reason,
-                     @Option(description = "La durée avant expiration de l'avertissement (A/Y, M, S/w, j/d, h, m, s).") String time)
+                     @Option(description = "La durée avant expiration de l'avertissement (A/Y, M, S/w, j/d, h, m, s). Défaut: 5m") String time)
     {
         if (!check(event, member)) return;
         
