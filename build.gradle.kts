@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "dev.jojofr.joseta"
-version = "2.6.0"
+version = "2.7.0"
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 application { mainClass = "dev.jojofr.joseta.JosetaBot" }
