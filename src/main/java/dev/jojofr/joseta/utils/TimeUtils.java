@@ -29,7 +29,7 @@ public class TimeUtils {
         long years = seconds / SECONDS_IN_YEAR;
         if (years > 0) {
             timeBuilder.append(years);
-            if (readable) timeBuilder.append("année").append(years > 1 ? "s " : " ");
+            if (readable) timeBuilder.append(" année").append(years > 1 ? "s " : " ");
             else timeBuilder.append("A ");
             
             seconds %= SECONDS_IN_YEAR;
@@ -38,7 +38,7 @@ public class TimeUtils {
         long months = seconds / SECONDS_IN_MONTH;
         if (months > 0) {
             timeBuilder.append(months);
-            if (readable) timeBuilder.append("mois ");
+            if (readable) timeBuilder.append(" mois ");
             else timeBuilder.append("M ");
             
             seconds %= SECONDS_IN_MONTH;
@@ -47,7 +47,7 @@ public class TimeUtils {
         long weeks = seconds / SECONDS_IN_WEEK;
         if (weeks > 0) {
             timeBuilder.append(weeks);
-            if (readable) timeBuilder.append("semaine").append(weeks > 1 ? "s " : " ");
+            if (readable) timeBuilder.append(" semaine").append(weeks > 1 ? "s " : " ");
             else timeBuilder.append("S ");
             
             seconds %= SECONDS_IN_WEEK;
@@ -56,7 +56,7 @@ public class TimeUtils {
         long days = seconds / SECONDS_IN_DAY;
         if (days > 0) {
             timeBuilder.append(days);
-            if (readable) timeBuilder.append("jour").append(days > 1 ? "s " : " ");
+            if (readable) timeBuilder.append(" jour").append(days > 1 ? "s " : " ");
             else timeBuilder.append("j ");
             
             seconds %= SECONDS_IN_DAY;
@@ -65,7 +65,7 @@ public class TimeUtils {
         long hours = seconds / SECONDS_IN_HOUR;
         if (hours > 0) {
             timeBuilder.append(hours);
-            if (readable) timeBuilder.append("heure").append(hours > 1 ? "s " : " ");
+            if (readable) timeBuilder.append(" heure").append(hours > 1 ? "s " : " ");
             else timeBuilder.append("h ");
             
             seconds %= SECONDS_IN_HOUR;
@@ -74,13 +74,13 @@ public class TimeUtils {
         long minutes = seconds / SECONDS_IN_MINUTE;
         if (minutes > 0) {
             timeBuilder.append(minutes);
-            if (readable) timeBuilder.append("minute").append(minutes > 1 ? "s " : " ");
+            if (readable) timeBuilder.append(" minute").append(minutes > 1 ? "s " : " ");
             else timeBuilder.append("m ");
             
             seconds %= SECONDS_IN_MINUTE;
         }
         
-        if (seconds > 0) timeBuilder.append(seconds).append(readable ? "seconde" + (seconds > 1 ? "s" : "") : "s");
+        if (seconds > 0) timeBuilder.append(seconds).append(readable ? " seconde" + (seconds > 1 ? "s" : "") : "s");
         
         return timeBuilder.toString();
     }
