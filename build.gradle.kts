@@ -14,9 +14,16 @@ version = "2.7.0"
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 application { mainClass = "dev.jojofr.joseta.JosetaBot" }
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    exclusiveContent {
+        forRepository { maven("https://jitpack.io") }
+        filter { includeModule("io.github.freya022", "JDA") }
+    }
+}
 dependencies {
-    implementation(libs.jda) {
+//    implementation(libs.jda) {
+    implementation(libs.jda.dev) {
         // Optionally disable audio natives to reduce jar size by excluding `opus-java` and `tink`
         exclude(module = "opus-java")
         exclude(module = "tink")

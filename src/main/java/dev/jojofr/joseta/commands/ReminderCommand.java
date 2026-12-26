@@ -16,9 +16,15 @@ import dev.jojofr.joseta.utils.TimeUtils;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.checkbox.Checkbox;
+import net.dv8tion.jda.api.components.collapsible.Collapsible;
+import net.dv8tion.jda.api.components.collapsible.CollapsibleItem;
 import net.dv8tion.jda.api.components.container.Container;
 import net.dv8tion.jda.api.components.container.ContainerChildComponent;
 import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.menu.MenuActionItem;
+import net.dv8tion.jda.api.components.overflowmenu.OverflowMenu;
+import net.dv8tion.jda.api.components.overflowmenu.OverflowMenuGroup;
+import net.dv8tion.jda.api.components.section.Section;
 import net.dv8tion.jda.api.components.textdisplay.TextDisplay;
 import net.dv8tion.jda.api.components.textinput.TextInput;
 import net.dv8tion.jda.api.components.textinput.TextInputStyle;
@@ -30,6 +36,7 @@ import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.GenericComponentInteractionCreateEvent;
+import net.dv8tion.jda.api.events.interaction.component.MenuActionItemInteractionEvent;
 import net.dv8tion.jda.api.interactions.callbacks.IReplyCallback;
 import net.dv8tion.jda.api.modals.Modal;
 
@@ -151,7 +158,7 @@ public class ReminderCommand {
     }
     
     @Interaction(id = "reminders:edit:*n")
-    public void reminderEdit(ButtonInteractionEvent event) {
+    public void reminderEdit(MenuActionItemInteractionEvent event) {
         ReminderListMessage reminderMessage = getReminderListMessage(event);
         if (reminderMessage == null) return;
         
@@ -249,7 +256,7 @@ public class ReminderCommand {
     }
     
     @Interaction(id = "reminders:delete:*n")
-    public void reminderDelete(ButtonInteractionEvent event) {
+    public void reminderDelete(MenuActionItemInteractionEvent event) {
         ReminderListMessage reminderMessage = getReminderListMessage(event);
         if (reminderMessage == null) return;
         
@@ -266,27 +273,37 @@ public class ReminderCommand {
         List<ContainerChildComponent> components = new ArrayList<>();
         components.add(TextDisplay.of("### Liste des rappels de " + user.getEffectiveName() + " ┃ Page " +  currentPage + "/"+ lastPage));
         
-        StringBuilder sb = new StringBuilder();
+        StringBuilder content = new StringBuilder();
         
         int index = (currentPage - 1) * REMINDER_PER_PAGE;
         for (int i = index; i < index + REMINDER_PER_PAGE; i++) {
             if (i >= reminders.size()) break;
-            
             ReminderEntity reminder = reminders.get(i);
             
             DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt);
-            sb.append(i + 1).append(". ").append(timestamp.longFull()).append(" (").append(timestamp.relative()).append(")");
+            content.append(timestamp.longFull()).append(" (").append(timestamp.relative()).append(")");
             
-            if (reminder.repeat) sb.append(", répété");
-            if (reminder.dm) sb.append(", en MP");
-            sb.append(")\n").append(">>> ```").append(reminder.text).append("```\n\n");
+            if (reminder.repeat)
+                content.append(", ").append(" répété").append(" (tous les ").append(TimeUtils.formatTime(reminder.repeatAfter, true)).append(")");
+            if (reminder.dm) content.append(", en messages privés");
             
-            components.add(TextDisplay.of(sb.toString()));
-            components.add(ActionRow.of(
-                Button.primary("reminders:edit:" + i + "n", "Modifier").withEmoji(Emoji.fromUnicode("✏️")),
-                Button.danger("reminders:delete:" + i + "n", "Supprimer").withEmoji(Emoji.fromUnicode("🗑️"))
+            content.append("\n>>> ```").append(reminder.text).append("```\n\n");
+            components.add(Collapsible.of(
+                CollapsibleItem.of(
+                    "Rappel n°" + (i + 1),
+                    Section.of(
+                        OverflowMenu.of(
+                            OverflowMenuGroup.of(
+                                MenuActionItem.ofDefault("reminders:edit:" + i + "n", "Modifier").withEmoji(Emoji.fromUnicode("✏️")),
+                                MenuActionItem.ofDanger("reminders:delete:" + i + "n", "Supprimer").withEmoji(Emoji.fromUnicode("🗑️"))
+                            )
+                        ),
+                        TextDisplay.of(content.toString())
+                    )
+                ).withExpanded(false)
             ));
-            sb.setLength(0);
+            
+            content.setLength(0);
         }
         
         components.add(getPagesButton(currentPage, lastPage));
