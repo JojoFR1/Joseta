@@ -8,7 +8,7 @@ jandex = "3.6.1"
 postgresql = "42.7.15"
 hikari = "7.1.0"
 
-jdbi = "3.55.0"
+jdbi = "3.56.0"
 flyway = "13.15.0"
 
 junit = "6.1.3"
