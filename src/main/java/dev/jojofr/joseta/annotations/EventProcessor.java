@@ -23,9 +23,6 @@ import net.dv8tion.jda.api.events.sticker.GenericGuildStickerEvent;
 import net.dv8tion.jda.api.events.thread.GenericThreadEvent;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.Interaction;
-import org.jboss.jandex.AnnotationInstance;
-import org.jboss.jandex.DotName;
-import org.jboss.jandex.Index;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -34,8 +31,8 @@ import java.util.*;
 /**
  * Processor for scanning, registering events, and handling them.
  * <p>
- * It scans the specified package for classes annotated with {@link EventModule} and registers their methods
- * annotated with {@link EventHandler} as events with the JDA bot instance.
+ * It goes through the given {@link EventModule} instances and registers their methods annotated with {@link EventHandler}
+ * as events with the JDA bot instance.
  * <p>
  * The processor sets up event listeners to handle incoming events and invoke the corresponding event methods.
  */
@@ -45,20 +42,15 @@ public class EventProcessor {
     private static final Map<Class<? extends GenericEvent>, List<Event>> eventMethods = new HashMap<>();
     
     /**
-     * Initializes the event processor by scanning the specified package for classes annotated with {@link EventModule},
-     * registering their events, and setting up event listeners with the provided JDA bot instance.
+     * Initializes the event processor by registering the events of the given {@link EventModule} instances, and setting up
+     * event listeners with the provided JDA bot instance.
      *
-     * @param bot   The JDA bot instance to register events with.
-     * @param index The Jandex index to use for scanning for {@link InteractionModule} classes and their annotated methods.
+     * @param bot     The JDA bot instance to register events with.
+     * @param modules The {@link EventModule} instances whose annotated methods will be registered.
      */
-    public static void initialize(JDA bot, Index index) {
-        Set<Class<?>> classes = new HashSet<>();
-        for (AnnotationInstance annotation : index.getAnnotations(DotName.createSimple(EventModule.class))) {
-            String className = annotation.target().asClass().name().toString();
-            try { classes.add(Class.forName(className)); } catch (ClassNotFoundException e) { Log.err("Failed to load event class: " + className, e); }
-        }
-        
-        for (Class<?> eventClass : classes) {
+    public static void initialize(JDA bot, List<Object> modules) {
+        for (Object module : modules) {
+            Class<?> eventClass = module.getClass();
             for (Method method : eventClass.getMethods()) { try {
                 EventHandler eventAnnotation = method.getAnnotation(EventHandler.class);
                 if (eventAnnotation == null) continue;
@@ -82,7 +74,7 @@ public class EventProcessor {
                 Class<? extends GenericEvent> eventClassType = eventType.asSubclass(GenericEvent.class);
                 
                 method.setAccessible(true);
-                Event event = new Event(eventClass, method, priority, eventAnnotation.guildOnly());
+                Event event = new Event(module, method, priority, eventAnnotation.guildOnly());
                 eventMethods.computeIfAbsent(eventClassType, k -> new ArrayList<>()).add(event);
             } catch (Exception e) { Log.warn("An error occurred while registering an event. Skipping.", e); }}
         }

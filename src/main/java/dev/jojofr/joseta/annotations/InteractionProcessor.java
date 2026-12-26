@@ -24,9 +24,6 @@ import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.interactions.commands.OptionMapping;
 import net.dv8tion.jda.api.interactions.commands.OptionType;
 import net.dv8tion.jda.api.interactions.commands.build.*;
-import org.jboss.jandex.AnnotationInstance;
-import org.jboss.jandex.DotName;
-import org.jboss.jandex.Index;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
@@ -36,8 +33,8 @@ import java.util.regex.Pattern;
 /**
  * Processor for scanning, registering interaction ({@link SlashCommandInteraction}, {@link ContextCommandInteraction}, and {@link Interaction}) and handling them.
  * <p>
- * It scans the specified package for classes annotated with {@link InteractionModule} and registers their methods
- * annotated with {@link SlashCommandInteraction} as slash commands with the JDA bot instance.
+ * It goes through the given {@link InteractionModule} instances and registers their methods annotated with
+ * {@link SlashCommandInteraction} as slash commands with the JDA bot instance.
  * <p>
  * The processor sets up event listeners to handle incoming interactions and invoke the corresponding command methods.
  */
@@ -46,28 +43,22 @@ public class InteractionProcessor {
     private static final List<Interaction.Wildcard> wildcardInteractions = new ArrayList<>();
     
     /**
-     * Initializes the interaction processor by scanning the specified package for classes annotated with {@link InteractionModule},
-     * registering their commands, and setting up event listeners with the provided JDA bot instance.
+     * Initializes the interaction processor by registering the commands of the given {@link InteractionModule} instances,
+     * and setting up event listeners with the provided JDA bot instance.
      *
-     * @param bot   The JDA bot instance to register commands with.
-     * @param index The Jandex index to use for scanning for {@link InteractionModule} classes and their annotated methods.
+     * @param bot     The JDA bot instance to register commands with.
+     * @param modules The {@link InteractionModule} instances whose annotated methods will be registered.
      */
     // TODO if error come from JDA we dont know which interaction caused it
     // TODO maybe cache the "global" event to avoid needing to recheck each time
-    public static void initialize(JDA bot, Index index) {
-        Set<Class<?>> classes = new HashSet<>();
-        for (AnnotationInstance annotation : index.getAnnotations(DotName.createSimple(InteractionModule.class))) {
-            String className = annotation.target().asClass().name().toString();
-            try { classes.add(Class.forName(className)); } catch (ClassNotFoundException e) { Log.err("Failed to load interaction class: " + className, e); }
-        }
-        
+    public static void initialize(JDA bot, List<Object> modules) {
         Map<String, CommandData> commands = new HashMap<>();
         final Pattern UPPERCASE_SPLIT_PATTERN = Pattern.compile("(?=\\p{Upper})");
-        for (Class<?> commandClass : classes) {
-            for (Method method : commandClass.getDeclaredMethods()) { try {
+        for (Object module : modules) {
+            for (Method method : module.getClass().getDeclaredMethods()) { try {
                 SlashCommandInteraction commandInteraction = method.getAnnotation(SlashCommandInteraction.class);
                 if (commandInteraction != null) {
-                    processCommand(commandInteraction, commandClass, method, commands, UPPERCASE_SPLIT_PATTERN);
+                    processCommand(commandInteraction, module, method, commands, UPPERCASE_SPLIT_PATTERN);
                     continue;
                 }
 
@@ -93,7 +84,7 @@ public class InteractionProcessor {
                     commandData.setNSFW(contextCommandInteraction.nsfw());
                     
                     commands.put(name, commandData);
-                    interactionMethods.put(name, new Interaction(commandClass, method, name, contextCommandInteraction.guildOnly()));
+                    interactionMethods.put(name, new Interaction(module, method, name, contextCommandInteraction.guildOnly()));
                     continue;
                 }
                 
@@ -103,7 +94,7 @@ public class InteractionProcessor {
                     if (id.isEmpty()) id = method.getName().toLowerCase();
                     
                     method.setAccessible(true);
-                    Interaction interaction = new Interaction(commandClass, method, id, genericInteraction.guildOnly());
+                    Interaction interaction = new Interaction(module, method, id, genericInteraction.guildOnly());
                     
                     if (id.contains("*")) {
                         String[] parts = id.split("\\*", 2);
@@ -120,7 +111,7 @@ public class InteractionProcessor {
         bot.addEventListener(new InteractionListener());
     }
 
-    private static void processCommand(SlashCommandInteraction commandAnnotation, Class<?> commandClass, Method method, Map<String, CommandData> commands, Pattern UPPERCASE_SPLIT_PATTERN) {
+    private static void processCommand(SlashCommandInteraction commandAnnotation, Object module, Method method, Map<String, CommandData> commands, Pattern UPPERCASE_SPLIT_PATTERN) throws IllegalAccessException {
         String[] baseCommandName = commandAnnotation.name().isEmpty() ? null : commandAnnotation.name().split(" ");
         if (baseCommandName == null) {
             baseCommandName = UPPERCASE_SPLIT_PATTERN.split(method.getName());
@@ -148,7 +139,7 @@ public class InteractionProcessor {
         SlashCommandData commandData = (SlashCommandData) commands.computeIfAbsent(commandName, name -> Commands.slash(name, commandAnnotation.description()));
         
         method.setAccessible(true);
-        Command command = new Command(commandClass, method, fullCommandName, commandAnnotation.guildOnly());
+        Command command = new Command(module, method, fullCommandName, commandAnnotation.guildOnly());
         interactionMethods.put(fullCommandName, command);
         
         if (!subcommandName.isEmpty()) {

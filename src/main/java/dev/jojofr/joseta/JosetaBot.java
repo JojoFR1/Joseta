@@ -3,12 +3,12 @@ package dev.jojofr.joseta;
 import ch.qos.logback.classic.Level;
 import dev.jojofr.joseta.annotations.EventProcessor;
 import dev.jojofr.joseta.annotations.InteractionProcessor;
+import dev.jojofr.joseta.annotations.Modules;
 import dev.jojofr.joseta.database.Database;
 import dev.jojofr.joseta.database.daos.BotDao;
 import dev.jojofr.joseta.events.MiscEvents;
 import dev.jojofr.joseta.events.ScheduledEvents;
 import dev.jojofr.joseta.utils.DotenvDebug;
-import dev.jojofr.joseta.utils.JandexLoader;
 import dev.jojofr.joseta.utils.Log;
 import io.github.cdimascio.dotenv.Dotenv;
 import net.dv8tion.jda.api.JDA;
@@ -19,7 +19,6 @@ import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import okhttp3.OkHttpClient;
-import org.jboss.jandex.Index;
 
 import java.util.concurrent.TimeUnit;
 
@@ -64,10 +63,8 @@ public class JosetaBot {
             .setActivity(Activity.watching("🇫🇷 Mindustry France."))
             .build();
         
-        Index globalIndex = JandexLoader.load();
-        
-        InteractionProcessor.initialize(botInstance, globalIndex);
-        EventProcessor.initialize(botInstance, globalIndex);
+        InteractionProcessor.initialize(botInstance, Modules.interactions());
+        EventProcessor.initialize(botInstance, Modules.events());
         
         registerShutdown(botInstance);
         

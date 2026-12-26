@@ -7,24 +7,17 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 
 /**
- * Represents an interaction (commands, button, ...) with its associated class, method, and name.
+ * Represents an interaction (commands, button, ...) with its associated module instance, method, and name.
  */
 public class Interaction {
     protected MethodHandle handle;
     private final String name;
     private final boolean guildOnly;
     
-    public Interaction(Class<?> clazz, Method method, String name, boolean guildOnly) {
+    public Interaction(Object module, Method method, String name, boolean guildOnly) throws IllegalAccessException {
         this.guildOnly = guildOnly;
         this.name = name;
-        
-        MethodHandle handle = null;
-        try {
-            handle = MethodHandles.lookup().unreflect(method).bindTo(clazz.getDeclaredConstructor().newInstance());
-        } catch (Exception e) {
-            Log.err("Failed to pre-instantiate interaction class: " + clazz.getName(), e);
-        }
-        this.handle = handle;
+        this.handle = MethodHandles.lookup().unreflect(method).bindTo(module);
     }
     
     public MethodHandle getHandle() { return handle; }
