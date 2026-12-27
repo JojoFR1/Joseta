@@ -45,7 +45,7 @@ public class GuildStatsCache {
             if (limit % 50 != 0) limit += 50 - (limit % 50);
             
             int _limit = limit;
-            List<LeaderboardEntry> updatedLeaderboard = Database.withHandle(handle -> handle.attach(MessageDao.class).getMessageLeaderboard(guildId, _limit, offset, excludedChannels));
+            List<LeaderboardEntry> updatedLeaderboard = Database.messages().getMessageLeaderboard(guildId, _limit, offset, excludedChannels);
             messageLeaderboard.addAll(updatedLeaderboard);
         }
         return messageLeaderboard.subList(Math.max(0, start), Math.min(messageLeaderboard.size(), end));
@@ -62,7 +62,7 @@ public class GuildStatsCache {
             if (limit % 50 != 0) limit += 50 - (limit % 50);
             
             int _limit = limit;
-            List<LeaderboardEntry> updatedLeaderboard = Database.withHandle(handle -> handle.attach(UserDao.class).getVoiceLeaderboard(guildId, _limit, offset));
+            List<LeaderboardEntry> updatedLeaderboard = Database.users().getVoiceLeaderboard(guildId, _limit, offset);
             voiceLeaderboard.addAll(updatedLeaderboard);
         }
         return voiceLeaderboard.subList(Math.max(0, start), Math.min(voiceLeaderboard.size(), end));
@@ -79,7 +79,7 @@ public class GuildStatsCache {
             if (limit % 50 != 0) limit += 50 - (limit % 50);
             
             int _limit = limit;
-            List<LeaderboardEntry> updatedLeaderboard = Database.withHandle(handle -> handle.attach(UserDao.class).getCountingLeaderboard(guildId, _limit, offset));
+            List<LeaderboardEntry> updatedLeaderboard = Database.users().getCountingLeaderboard(guildId, _limit, offset);
             countingLeaderboard.addAll(updatedLeaderboard);
         }
         return countingLeaderboard.subList(Math.max(0, start), Math.min(countingLeaderboard.size(), end));
@@ -96,7 +96,7 @@ public class GuildStatsCache {
             if (limit % 50 != 0) limit += 50 - (limit % 50);
             
             int _limit = limit;
-            List<LeaderboardEntry> updatedLeaderboard = Database.withHandle(handle -> handle.attach(UserDao.class).getCountingSpecialLeaderboard(guildId, _limit, offset));
+            List<LeaderboardEntry> updatedLeaderboard = Database.users().getCountingSpecialLeaderboard(guildId, _limit, offset);
             countingSpecialLeaderboard.addAll(updatedLeaderboard);
         }
         return countingSpecialLeaderboard.subList(Math.max(0, start), Math.min(countingSpecialLeaderboard.size(), end));

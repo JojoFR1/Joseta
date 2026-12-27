@@ -33,8 +33,7 @@ public class SanctionEvents {
         
         String timeOutEndDate = entry.getChangeByKey(AuditLogKey.MEMBER_TIME_OUT).getNewValue();
         if (timeOutEndDate == null) {
-            Database.useExtension(SanctionDao.class, dao ->
-                dao.setLatestUserSanctionByTypeAsExpired(entry.getGuild().getIdLong(), entry.getTargetIdLong(), SanctionEntity.SanctionType.TIMEOUT));
+            Database.sanctions().setLatestUserSanctionByTypeAsExpired(entry.getGuild().getIdLong(), entry.getTargetIdLong(), SanctionEntity.SanctionType.TIMEOUT);
             return;
         }
         
@@ -115,7 +114,6 @@ public class SanctionEvents {
     @EventHandler
     public void onGuildUnban(GuildUnbanEvent event) {
         // A user can't have 2 bans active at the same time.
-        Database.useExtension(SanctionDao.class, dao ->
-            dao.setLatestUserSanctionByTypeAsExpired(event.getGuild().getIdLong(), event.getUser().getIdLong(), SanctionEntity.SanctionType.BAN));
+        Database.sanctions().setLatestUserSanctionByTypeAsExpired(event.getGuild().getIdLong(), event.getUser().getIdLong(), SanctionEntity.SanctionType.BAN);
     }
 }

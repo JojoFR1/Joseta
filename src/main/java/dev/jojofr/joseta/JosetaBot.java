@@ -112,7 +112,7 @@ public class JosetaBot {
                 bot.shutdownNow();
             }
             
-            Database.useExtension(BotDao.class, dao -> dao.setLastOnline());
+            Database.bot().setLastOnline();
             
             Database.close();
         }, "ShutdownThread"));

@@ -25,12 +25,12 @@ public class SetupEvents {
     public void onGuildReady(GuildReadyEvent event) {
         Log.info("Connected to guild: {} (ID: {})", event.getGuild().getName(), event.getGuild().getIdLong());
         
-        GuildEntity guildEntity = Database.withExtension(GuildDao.class, dao -> dao.getById(event.getGuild().getIdLong()));
+        GuildEntity guildEntity = Database.guilds().getById(event.getGuild().getIdLong());
         if (guildEntity == null) {
             Log.info("New guild detected. Creating database entries for guild: {} (ID: {})", event.getGuild().getName(), event.getGuild().getIdLong());
             
-            Database.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(event.getGuild())));
-            Database.useExtension(ConfigurationDao.class, dao -> dao.upsert(new ConfigurationEntity(event.getGuild().getIdLong())));
+            Database.guilds().upsert(new GuildEntity(event.getGuild()));
+            Database.configurations().upsert(new ConfigurationEntity(event.getGuild().getIdLong()));
             MessageDatabase.populateGuildMessages(event.getGuild()).exceptionally(throwable -> {
                 Log.err("Failed to populate new guild: {} (ID: {})", throwable, event.getGuild().getName(), event.getGuild().getIdLong());
                 return null;
@@ -50,7 +50,7 @@ public class SetupEvents {
         long guildId = event.getGuild().getIdLong();
         Log.info("Left guild: {} (ID: {})", event.getGuild().getName(), guildId);
         
-        Database.useExtension(GuildDao.class, dao -> dao.delete(guildId));
+        Database.guilds().delete(guildId);
         BotCache.removeGuildConfiguration(guildId);
     }
     

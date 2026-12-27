@@ -65,8 +65,7 @@ public class CountingChannel {
         long curentNumber = special ? specialLastNumber : lastNumber;
         
         if (curentNumber == -1) { // Initialize the needed values on bot launch
-            MessageEntity previousMessage = Database.withExtension(MessageDao.class, dao ->
-                dao.getLastCountingMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong(), message.getIdLong()));
+            MessageEntity previousMessage = Database.messages().getLastCountingMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong(), message.getIdLong());
             
             // First message in the channel, so no previous message to check
             if (previousMessage == null) {
@@ -80,8 +79,7 @@ public class CountingChannel {
             }
             
             if (special) {
-                MessageEntity modeChangeMessage = Database.withExtension(MessageDao.class, dao ->
-                    dao.getLastCountingModeChangeMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong()));
+                MessageEntity modeChangeMessage = Database.messages().getLastCountingModeChangeMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong());
                 
                 // No previous mode, so new channel
                 if (modeChangeMessage == null) {

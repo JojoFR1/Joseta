@@ -44,7 +44,7 @@ public class MessageDatabase {
         String missed = missedOnly ? "missed " : "";
         Log.debug("Populating "+ missed +" messages table for guild: {} (ID: {})", guild.getName(), guild.getIdLong());
         
-        Instant lastOnline = missedOnly ? Database.withExtension(BotDao.class, BotDao::getLastOnline) : null;
+        Instant lastOnline = missedOnly ? Database.bot().getLastOnline() : null;
         return getGuildMessageChannels(guild, lastOnline).thenCompose(channels -> populateChannels(channels, lastOnline))
             .whenComplete((totalCount, throwable) -> {
                 if (throwable != null) Log.err("Failed to populate "+ missed + "messages table for guild: {} (ID: {})", throwable, guild.getName(), guild.getIdLong());

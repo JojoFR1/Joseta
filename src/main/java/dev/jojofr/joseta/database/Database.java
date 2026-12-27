@@ -2,7 +2,7 @@ package dev.jojofr.joseta.database;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import dev.jojofr.joseta.database.daos.MarkovBlacklistDao;
+import dev.jojofr.joseta.database.daos.*;
 import dev.jojofr.joseta.database.entities.LeaderboardEntry;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.utils.Log;
@@ -33,6 +33,16 @@ public class Database {
     private static ExecutorService executorService;
     private static JdbiExecutor executor;
     private static ExecutorService messageWriter;
+    
+    private static BotDao bot;
+    private static GuildDao guilds;
+    private static ConfigurationDao configurations;
+    private static MarkovBlacklistDao markovBlacklist;
+    private static UserDao users;
+    private static SanctionDao sanctions;
+    private static ReminderDao reminders;
+    private static MessageDao messages;
+    private static MessageAttachmentDao messageAttachments;
     
     public static boolean initialize(String user, String password, String host, String port, String database) {
         if (user == null || user.isBlank()) {
@@ -68,6 +78,16 @@ public class Database {
             dataSource = new HikariDataSource(config);
             
             jdbi = connect(dataSource);
+            
+            bot = jdbi.onDemand(BotDao.class);
+            guilds = jdbi.onDemand(GuildDao.class);
+            configurations = jdbi.onDemand(ConfigurationDao.class);
+            markovBlacklist = jdbi.onDemand(MarkovBlacklistDao.class);
+            users = jdbi.onDemand(UserDao.class);
+            sanctions = jdbi.onDemand(SanctionDao.class);
+            reminders = jdbi.onDemand(ReminderDao.class);
+            messages = jdbi.onDemand(MessageDao.class);
+            messageAttachments = jdbi.onDemand(MessageAttachmentDao.class);
             
             executorService = Executors.newFixedThreadPool(4);
             executor = JdbiExecutor.create(jdbi, executorService);
@@ -128,16 +148,18 @@ public class Database {
         });
     }
     
-    public static <R, E> R withExtension(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
-        return getJdbi().withExtension(extensionType, callback);
-    }
+    public static BotDao bot() { return bot; }
+    public static GuildDao guilds() { return guilds; }
+    public static ConfigurationDao configurations() { return configurations; }
+    public static MarkovBlacklistDao markovBlacklist() { return markovBlacklist; }
+    public static UserDao users() { return users; }
+    public static SanctionDao sanctions() { return sanctions; }
+    public static ReminderDao reminders() { return reminders; }
+    public static MessageDao messages() { return messages; }
+    public static MessageAttachmentDao messageAttachments() { return messageAttachments; }
     
     public static <R, E> CompletionStage<R> withExtensionAsync(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
         return getExecutor().withExtension(extensionType, callback);
-    }
-    
-    public static <E> void useExtension(Class<E> extensionType, ExtensionConsumer<E, RuntimeException> callback) {
-        getJdbi().useExtension(extensionType, callback);
     }
     
     public static <E> CompletionStage<Void> useExtensionAsync(Class<E> extensionType, ExtensionConsumer<E, RuntimeException> callback) {

@@ -35,16 +35,16 @@ public class BotCache {
     
     public static GuildConfiguration getGuildConfiguration(long guildId) {
         return guildConfigurations.computeIfAbsent(guildId, id -> {
-            ConfigurationEntity config = Database.withExtension(ConfigurationDao.class, dao -> dao.getByGuildId(id));
+            ConfigurationEntity config = Database.configurations().getByGuildId(id);
             if (config == null) {
                 config = new ConfigurationEntity(id);
                 
                 ConfigurationEntity finalConfig = config;
-                Database.useExtension(ConfigurationDao.class, dao -> dao.upsert(finalConfig));
+                Database.configurations().upsert(finalConfig);
             }
             
             GuildConfiguration guildConfig = new GuildConfiguration(config);
-            guildConfig.markovBlacklistIds = Database.withExtension(MarkovBlacklistDao.class, dao -> dao.getAllIds(id));
+            guildConfig.markovBlacklistIds = Database.markovBlacklist().getAllIds(id);
             
             return guildConfig;
         });

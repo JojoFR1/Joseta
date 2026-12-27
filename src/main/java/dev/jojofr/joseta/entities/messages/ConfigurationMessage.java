@@ -30,11 +30,9 @@ public class ConfigurationMessage {
         this.pendingMarkovRoleBlacklist = new HashSet<>();
         this.pendingMarkovChannelBlacklist = new HashSet<>();
         
-        Database.useExtension(MarkovBlacklistDao.class, dao -> {
-            this.pendingMarkovUserBlacklist.addAll(dao.getIds(guildId, MarkovBlacklistDao.EntityType.USER));
-            this.pendingMarkovRoleBlacklist.addAll(dao.getIds(guildId, MarkovBlacklistDao.EntityType.ROLE));
-            this.pendingMarkovChannelBlacklist.addAll(dao.getIds(guildId, MarkovBlacklistDao.EntityType.CHANNEL));
-        });
+        this.pendingMarkovUserBlacklist = new HashSet<>(Database.markovBlacklist().getIds(guildId, MarkovBlacklistDao.EntityType.USER));
+        this.pendingMarkovRoleBlacklist = new HashSet<>(Database.markovBlacklist().getIds(guildId, MarkovBlacklistDao.EntityType.ROLE));
+        this.pendingMarkovChannelBlacklist = new HashSet<>(Database.markovBlacklist().getIds(guildId, MarkovBlacklistDao.EntityType.CHANNEL));
         
         this.timestamp = timestamp;
     }

@@ -63,7 +63,7 @@ public class ScheduledEvents {
     public static final int REMINDER_MAX_MESSAGE_LENGTH = Message.MAX_CONTENT_LENGTH - REMINDER_PREMESSAGE.replace("%message%", "").replace("%userid%", "").length();
     
     private static void checkReminders() {
-        List<ReminderEntity> reminders = Database.withExtension(ReminderDao.class, dao -> dao.getExpiredReminders());
+        List<ReminderEntity> reminders = Database.reminders().getExpiredReminders();
         if (reminders.isEmpty()) return;
         
         for (ReminderEntity reminder : reminders) {
@@ -82,12 +82,12 @@ public class ScheduledEvents {
             channel.sendMessage(message).setAllowedMentions(Collections.singleton(Message.MentionType.USER)).queue(
                 success -> {
                     if (!reminder.repeat) {
-                        Database.useExtension(ReminderDao.class, dao -> dao.delete(reminder.id));
+                        Database.reminders().delete(reminder.id);
                         return;
                     }
                     
                     reminder.remindAt = Instant.now().plusSeconds(reminder.repeatAfter);
-                    Database.useExtension(ReminderDao.class, dao -> dao.update(reminder));
+                    Database.reminders().update(reminder);
                 },
                 failure -> Log.err("Failed to send reminder message for reminder ID {}, in channel ID {}", failure, reminder.id, reminder.channelId)
             );
@@ -99,17 +99,17 @@ public class ScheduledEvents {
                 privateChannel -> privateChannel.sendMessage(message).queue(
                     success -> {
                         if (!reminder.repeat) {
-                            Database.useExtension(ReminderDao.class, dao -> dao.delete(reminder.id));
+                            Database.reminders().delete(reminder.id);
                             return;
                         }
                         
                         reminder.remindAt = Instant.now().plusSeconds(reminder.repeatAfter);
-                        Database.useExtension(ReminderDao.class, dao -> dao.update(reminder));
+                        Database.reminders().update(reminder);
                     },
                     failure -> {
                         Log.warn("Cannot send reminder DM to user {} (ID: {}) for reminder ID {}", failure, user.getName(), user.getIdLong(), reminder.id);
                         reminder.remindAt = Instant.now().plus(6, ChronoUnit.HOURS);
-                        Database.useExtension(ReminderDao.class, dao -> dao.update(reminder));
+                        Database.reminders().update(reminder);
                         
                         if (channel == null) return;
                         channel.sendMessage("⚠️ "+ user.getAsMention() +", je n'ai pas pu t'envoyer un message privé pour ton rappel. Je réessayerai plus tard, vérifie que je peux t'envoyer des messages privés.").queue();
@@ -117,17 +117,17 @@ public class ScheduledEvents {
                 )),
             failure -> {
                 Log.warn("Failed to retrieve user {} (ID: {}) for reminder ID {}. The reminder will be deleted.", failure, reminder.userId, reminder.id);
-                Database.useExtension(ReminderDao.class, dao -> dao.delete(reminder.id));
+                Database.reminders().delete(reminder.id);
             });
     }
     
     private static void checkExpiredSanctions() {
-        List<SanctionEntity> sanctions = Database.withExtension(SanctionDao.class, dao -> dao.getExpiredSanctions());
+        List<SanctionEntity> sanctions = Database.sanctions().getExpiredSanctions();
         if (sanctions.isEmpty()) return;
         
         for (SanctionEntity sanction : sanctions) {
             Guild guild = JosetaBot.get().getGuildById(sanction.guildId);
-            Database.useExtension(SanctionDao.class, dao -> dao.upsert(sanction.setExpired(true)));
+            Database.sanctions().upsert(sanction.setExpired(true));
             
             if (guild == null) continue;
             
