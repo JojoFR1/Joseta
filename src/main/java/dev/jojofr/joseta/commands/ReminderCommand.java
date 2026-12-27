@@ -109,13 +109,13 @@ public class ReminderCommand {
             event.getUser().openPrivateChannel().queue(
                 privateChannel -> {
                     if (!privateChannel.canTalk()) {
-                        event.reply("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue();
+                        event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue();
                         return;
                     }
                     
                     privateChannel.sendMessage("⏰ Nouveau rappel ajouté pour le " + timestamp.longFull() + " (" + timestamp.relative() + "). Il vous sera envoyé ici.").queue();
                 },
-                fail -> event.reply("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
+                fail -> event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
             );
         }
     }
@@ -241,14 +241,14 @@ public class ReminderCommand {
             event.getUser().openPrivateChannel().queue(
                 privateChannel -> {
                     if (!privateChannel.canTalk()) {
-                        event.reply("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue();
+                        event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue();
                         return;
                     }
                     
                     DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt);
                     privateChannel.sendMessage("⏰ Nouveau rappel ajouté pour le " + timestamp.longFull() + " (" + timestamp.relative() + "). Il vous sera envoyé ici.").queue();
                 },
-                fail -> event.reply("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
+                fail -> event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
             );
         
         event.editComponents(generateContainer(reminderMessage.reminders, event.getUser(), reminderMessage.currentPage, reminderMessage.lastPage))
@@ -325,6 +325,7 @@ public class ReminderCommand {
                     .useComponentsV2().queue();
 
             reminderListMessages.remove(key);
+            return null;
         }
         return reminderMessage;
     }
