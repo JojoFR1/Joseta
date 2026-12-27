@@ -103,11 +103,11 @@ public class CountingChannel {
                 }
             }
             
-            ConfigurationEntity config = BotCache.getConfiguration(message.getGuild().getIdLong());
+            ConfigurationEntity.Counting counting = BotCache.getConfiguration(message.getGuildIdLong()).counting();
             String content = previousMessage.content().replace(" ", "");
             
             long previousAuthorId = previousMessage.authorId();
-            long previousNumber = special ? parseSpecial(content, config.countingCommentsEnabled) : parseNumber(content, config.countingCommentsEnabled);
+            long previousNumber = special ? parseSpecial(content, counting.commentsEnabled()) : parseNumber(content, counting.commentsEnabled());
             if (previousNumber == -1) previousNumber = 0;
             long previousTimestamp = previousMessage.createdAt().toEpochMilli();
             long previousMessageId = previousMessage.id();
@@ -133,9 +133,9 @@ public class CountingChannel {
         
         if (!preCheck(channel, message, special)) return;
         
-        ConfigurationEntity config = BotCache.getConfiguration(message.getGuild().getIdLong());
+        ConfigurationEntity.Counting counting = BotCache.getConfiguration(message.getGuildIdLong()).counting();
         String content = message.getContentStripped().replace(" ", "");
-        long number = special ? parseSpecial(content, config.countingCommentsEnabled) : parseNumber(content, config.countingCommentsEnabled);
+        long number = special ? parseSpecial(content, counting.commentsEnabled()) : parseNumber(content, counting.commentsEnabled());
         
         long currentLastNumber = special ? specialLastNumber : lastNumber;
         long currentLastAuthorId = special ? specialLastAuthorId : lastAuthorId;
@@ -152,7 +152,7 @@ public class CountingChannel {
             UserDatabase.incrementCountingFail(message.getMember(), special);
             
             // Check if user is new (< 7 days join) and has less than 5 messages in counting channel, if so, don't apply the penalty and just delete the message
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
                 message.reply(message.getAuthor().getAsMention() + " vous ne pouvez pas compter deux fois de suite !").queue(m -> m.delete().queueAfter(5, TimeUnit.SECONDS));
                 message.delete().queue();
             } else {
@@ -173,7 +173,7 @@ public class CountingChannel {
         if (number == -1) {
             UserDatabase.incrementCountingFail(message.getMember(), special);
             
-            String hasToString = config.countingCommentsEnabled ? "commencer par" : "uniquement utiliser";
+            String hasToString = counting.commentsEnabled() ? "commencer par" : "uniquement utiliser";
             String type = !special ? "" : switch (specialCountingMode) {
                 case BINARY -> "binaire";
                 case OCTAL -> "octal";
@@ -183,7 +183,7 @@ public class CountingChannel {
                 case ALPHABETICAL -> "alphabétique";
             };
             
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
                 message.reply(message.getAuthor().getAsMention() + " vous devez " + hasToString + " des chiffres dans ce salon " + type + "!").queue(
                     botMessage -> botMessage.delete().queueAfter(5, TimeUnit.SECONDS)
                 );
@@ -202,7 +202,7 @@ public class CountingChannel {
         if (number != currentLastNumber + 1) {
             UserDatabase.incrementCountingFail(message.getMember(), special);
             
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
                 message.reply(message.getAuthor().getAsMention() + " vous devez augmenter le nombre précédent par 1.").queue(m -> m.delete().queueAfter(5, TimeUnit.SECONDS));
                 message.delete().queue();
             } else {

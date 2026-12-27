@@ -3,6 +3,7 @@ package dev.jojofr.joseta.events;
 import dev.jojofr.joseta.JosetaBot;
 import dev.jojofr.joseta.annotations.EventModule;
 import dev.jojofr.joseta.annotations.types.EventHandler;
+import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.helper.UserDatabase;
 import dev.jojofr.joseta.entities.GuildConfiguration;
 import dev.jojofr.joseta.entities.GuildUserKey;
@@ -28,7 +29,8 @@ public class MiscEvents {
     @EventHandler
     public void memberJoin(GuildMemberJoinEvent event) {
         GuildConfiguration guildConfig = BotCache.getGuildConfiguration(event.getGuild().getIdLong());
-        if (!guildConfig.configuration.welcomeEnabled) return;
+        ConfigurationEntity.Welcome welcome = guildConfig.configuration.welcome();
+        if (!welcome.enabled()) return;
         
         TextChannel channel = guildConfig.getWelcomeChannel(event.getGuild());
         if (channel == null) return;
@@ -36,14 +38,14 @@ public class MiscEvents {
         Role role = event.getUser().isBot() ? guildConfig.getJoinBotRole(event.getGuild()) : guildConfig.getJoinRole(event.getGuild());
         if (role != null) event.getGuild().addRoleToMember(event.getUser(), role).reason("Rôle d'arrivée automatique").queue();
         
-        if (!guildConfig.configuration.welcomeImageEnabled) {
-            WelcomeChannel.sendWelcomeMessage(guildConfig.configuration.welcomeJoinMessage, channel, event.getUser());
+        if (!welcome.imageEnabled()) {
+            WelcomeChannel.sendWelcomeMessage(welcome.joinMessage(), channel, event.getUser());
             return;
         }
         
         WelcomeChannel.renderWelcomeImage(event.getUser(), event.getGuild().getMemberCount()).thenAccept(image -> {
             if (image == null) {
-                WelcomeChannel.sendWelcomeMessage(guildConfig.configuration.welcomeJoinMessage, channel, event.getUser());
+                WelcomeChannel.sendWelcomeMessage(welcome.joinMessage(), channel, event.getUser());
                 return;
             }
             channel.sendMessage(event.getUser().getAsMention()).addFiles(FileUpload.fromData(image, "welcome.png")).queue();
@@ -53,14 +55,15 @@ public class MiscEvents {
     @EventHandler
     public void memberRemove(GuildMemberRemoveEvent event) {
         GuildConfiguration guildConfig = BotCache.getGuildConfiguration(event.getGuild().getIdLong());
-        if (!guildConfig.configuration.welcomeEnabled) return;
+        ConfigurationEntity.Welcome welcome = guildConfig.configuration.welcome();
+        if (!welcome.enabled()) return;
         
         TextChannel channel = guildConfig.getWelcomeChannel(event.getGuild());
         if (channel == null) return;
         
-        if (guildConfig.configuration.welcomeLeaveMessage.isEmpty()) return;
+        if (welcome.leaveMessage().isEmpty()) return;
         
-        channel.sendMessage(guildConfig.configuration.welcomeLeaveMessage.replace("{{userName}}", event.getUser().getName())).queue();
+        channel.sendMessage(welcome.leaveMessage().replace("{{userName}}", event.getUser().getName())).queue();
     }
     
     

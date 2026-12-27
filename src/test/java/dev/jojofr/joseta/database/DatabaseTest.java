@@ -132,7 +132,6 @@ public class DatabaseTest {
             .filter(type -> type.getPackage() == BotDao.class.getPackage())
             .flatMap(dao -> Stream.of(dao.getDeclaredMethods()))
             .filter(method -> !method.isSynthetic())
-            .filter(method -> !List.of(method.getParameterTypes()).contains(ConfigurationEntity.class)) // Until it becomes a record
             .map(method -> Named.of(method.getDeclaringClass().getSimpleName() + "." + method.getName(), method));
     }
     

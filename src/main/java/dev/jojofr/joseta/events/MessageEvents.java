@@ -40,9 +40,9 @@ public class MessageEvents {
         MessageDatabase.addNewMessage(event.getMessage());
         
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
-        if (config.autoResponseEnabled) handleAutoResponse(event);
+        if (config.autoResponseEnabled()) handleAutoResponse(event);
         
-        if (config.countingEnabled && !event.getAuthor().isBot()) handleCounting(event, config);
+        if (config.counting().enabled() && !event.getAuthor().isBot()) handleCounting(event, config.counting());
     }
     
     private void handleAutoResponse(MessageReceivedEvent event) {
@@ -54,13 +54,13 @@ public class MessageEvents {
             }
     }
     
-    private void handleCounting(MessageReceivedEvent event, ConfigurationEntity config) {
+    private void handleCounting(MessageReceivedEvent event, ConfigurationEntity.Counting counting) {
         Message message = event.getMessage();
         if ((message.getType() != MessageType.DEFAULT && message.getType() != MessageType.INLINE_REPLY) || message.getPoll() != null) return;
         
         MessageChannelUnion channel = event.getChannel();
-        boolean special = Objects.equals(channel.getIdLong(), config.countingSpecialChannelId);
-        if (!special && !Objects.equals(channel.getIdLong(), config.countingChannelId)) return;
+        boolean special = Objects.equals(channel.getIdLong(), counting.specialChannelId());
+        if (!special && !Objects.equals(channel.getIdLong(), counting.channelId())) return;
         
         CountingChannel.check(channel, message, special);
     }

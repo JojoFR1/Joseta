@@ -37,7 +37,7 @@ public class BotCache {
         return guildConfigurations.computeIfAbsent(guildId, id -> {
             ConfigurationEntity config = Database.configurations().getByGuildId(id);
             if (config == null) {
-                config = new ConfigurationEntity(id);
+                config = ConfigurationEntity.create(id);
                 
                 ConfigurationEntity finalConfig = config;
                 Database.configurations().upsert(finalConfig);
@@ -54,8 +54,8 @@ public class BotCache {
     private static final long EXTRA_EXCLUDED_CHANNEL_ID = 1534307776963022848L;
     
     public static long[] getStatsExcludedChannelIds(long guildId) {
-        ConfigurationEntity config = getConfiguration(guildId);
-        return Stream.of(config.countingChannelId, config.countingSpecialChannelId, EXTRA_EXCLUDED_CHANNEL_ID)
+        ConfigurationEntity.Counting counting = getConfiguration(guildId).counting();
+        return Stream.of(counting.channelId(), counting.specialChannelId(), EXTRA_EXCLUDED_CHANNEL_ID)
              .filter(Objects::nonNull)
              .mapToLong(Long::longValue)
              .toArray();

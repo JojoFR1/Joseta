@@ -107,7 +107,7 @@ public class ConfigurationCommand {
         });
         
         GuildConfiguration guildConfiguration = BotCache.getGuildConfiguration(guildId);
-        guildConfiguration.configuration = new ConfigurationEntity(configurationMessage.configuration);
+        guildConfiguration.configuration = configurationMessage.configuration;
         
         if (configurationMessage.hasMarkovBlacklistChanged) {
             guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
@@ -129,19 +129,25 @@ public class ConfigurationCommand {
         
         // Toggle the relevant setting based on the button ID
         String buttonId = event.getComponentId();
-        switch (buttonId) {
-            case "config:cat_welcome:toggle" -> configurationMessage.getConfigurationEntity().setWelcomeEnabled(!configurationMessage.getConfigurationEntity().welcomeEnabled);
-            case "config:cat_welcome:image:toggle" -> configurationMessage.getConfigurationEntity().setWelcomeImageEnabled(!configurationMessage.getConfigurationEntity().welcomeImageEnabled);
-            case "config:cat_counting:toggle" -> configurationMessage.getConfigurationEntity().setCountingEnabled(!configurationMessage.getConfigurationEntity().countingEnabled);
-            case "config:cat_counting:comments:toggle" -> configurationMessage.getConfigurationEntity().setCountingCommentsEnabled(!configurationMessage.getConfigurationEntity().countingCommentsEnabled);
-            case "config:cat_counting:penalty:toggle" -> configurationMessage.getConfigurationEntity().setCountingPenaltyEnabled(!configurationMessage.getConfigurationEntity().countingPenaltyEnabled);
-            case "config:cat_markov:toggle" -> configurationMessage.getConfigurationEntity().setMarkovEnabled(!configurationMessage.getConfigurationEntity().markovEnabled);
-            case "config:cat_moderation:toggle" -> configurationMessage.getConfigurationEntity().setModerationEnabled(!configurationMessage.getConfigurationEntity().moderationEnabled);
-            case "config:cat_moderation:honey_pot:toggle" -> configurationMessage.getConfigurationEntity().setModerationHoneypotEnabled(!configurationMessage.getConfigurationEntity().moderationHoneypotEnabled);
-            case "config:cat_autores:toggle" -> configurationMessage.getConfigurationEntity().setAutoResponseEnabled(!configurationMessage.getConfigurationEntity().autoResponseEnabled);
-        }
+        configurationMessage.update(config -> {
+            ConfigurationEntity.Welcome welcome = config.welcome();
+            ConfigurationEntity.Moderation moderation = config.moderation();
+            ConfigurationEntity.Counting counting = config.counting();
+            
+            return switch (buttonId) {
+                case "config:cat_welcome:toggle" -> config.withWelcome(welcome.withEnabled(!welcome.enabled()));
+                case "config:cat_welcome:image:toggle" -> config.withWelcome(welcome.withImageEnabled(!welcome.imageEnabled()));
+                case "config:cat_counting:toggle" -> config.withCounting(counting.withEnabled(!counting.enabled()));
+                case "config:cat_counting:comments:toggle" -> config.withCounting(counting.withCommentsEnabled(!counting.commentsEnabled()));
+                case "config:cat_counting:penalty:toggle" -> config.withCounting(counting.withPenaltyEnabled(!counting.penaltyEnabled()));
+                case "config:cat_markov:toggle" -> config.withMarkovEnabled(!config.markovEnabled());
+                case "config:cat_moderation:toggle" -> config.withModeration(moderation.withEnabled(!moderation.enabled()));
+                case "config:cat_moderation:honey_pot:toggle" -> config.withModeration(moderation.withHoneypotEnabled(!moderation.honeypotEnabled()));
+                case "config:cat_autores:toggle" -> config.withAutoResponseEnabled(!config.autoResponseEnabled());
+                default -> config;
+            };
+        });
         
-        configurationMessage.hasChanged = true;
         event.editComponents(switch (buttonId) {
             case "config:cat_welcome:toggle", "config:cat_welcome:image:toggle" -> createWelcomeMenuContainer(configurationMessage);
             case "config:cat_counting:toggle", "config:cat_counting:comments:toggle", "config:cat_counting:penalty:toggle" -> createCountingMenuContainer(configurationMessage);
@@ -217,7 +223,7 @@ public class ConfigurationCommand {
     private List<MessageEmbed> buildRulesEmbeds(Guild guild) {
         ConfigurationEntity config = BotCache.getConfiguration(guild.getIdLong());
         
-        String rules = config.rules;
+        String rules = config.rules();
         if (rules == null || rules.isBlank()) {
             try {
                 InputStream rulesStream = ConfigurationCommand.class.getResourceAsStream("/rules.txt");
@@ -270,11 +276,11 @@ public class ConfigurationCommand {
     
     @Interaction(id = "rules:accept")
     public void onRulesAcceptButton(ButtonInteractionEvent event) {
-        ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
+        ConfigurationEntity.Roles roles = BotCache.getGuildConfiguration(event.getGuild().getIdLong()).configuration.roles();
         
         Role joinRole, verifiedRole;
-        if (config.joinRoleId == null || (joinRole = event.getGuild().getRoleById(config.joinRoleId)) == null) return;
-        if (config.roleVerifiedId == null || (verifiedRole = event.getGuild().getRoleById(config.roleVerifiedId)) == null) return;
+        if (roles.joinRoleId() == null || (joinRole = event.getGuild().getRoleById(roles.joinRoleId())) == null) return;
+        if (roles.roleVerifiedId() == null || (verifiedRole = event.getGuild().getRoleById(roles.roleVerifiedId())) == null) return;
         
         event.getGuild().removeRoleFromMember(event.getUser(), joinRole).queue();
         event.getGuild().addRoleToMember(event.getUser(), verifiedRole).queue();
@@ -338,19 +344,19 @@ public class ConfigurationCommand {
                 
                 event.replyModal(
                     createEditModal("config:cat_moderation:edit_rules:modal", "Modifier les règles du serveur", description,
-                        "Règles du serveur", "Entrez les règles du serveur.", configurationMessage.getConfigurationEntity().rules, 4000)
+                        "Règles du serveur", "Entrez les règles du serveur.", configurationMessage.configuration.rules(), 4000)
                 ).queue();
             }
             case "config:cat_welcome:edit_join_message" -> {
                 event.replyModal(
                     createEditModal("config:cat_welcome:edit_join_message:modal", "Modifier le message de bienvenue", "Aucune description.",
-                        "Message de bienvenue", "Entrez le message de bienvenue à envoyer lorsqu'un membre rejoint le serveur.", configurationMessage.getConfigurationEntity().welcomeJoinMessage)
+                        "Message de bienvenue", "Entrez le message de bienvenue à envoyer lorsqu'un membre rejoint le serveur.", configurationMessage.configuration.welcome().joinMessage())
                 ).queue();
             }
             case "config:cat_welcome:edit_leave_message" -> {
                 event.replyModal(
                     createEditModal("config:cat_welcome:edit_leave_message:modal", "Modifier le message de départ", "Aucune description.",
-                        "Message de départ", "Entrez le message de départ à envoyer lorsqu'un membre quitte le serveur.", configurationMessage.getConfigurationEntity().welcomeLeaveMessage)
+                        "Message de départ", "Entrez le message de départ à envoyer lorsqu'un membre quitte le serveur.", configurationMessage.configuration.welcome().leaveMessage())
                 ).queue();
             }
         }
@@ -365,8 +371,8 @@ public class ConfigurationCommand {
         List<IMentionable> selectedValues = event.getValues();
         Long selectedId = selectedValues.isEmpty() ? null : selectedValues.getFirst().getIdLong();
         switch (menuId) {
-            case "config:cat_counting:channel_select" -> configurationMessage.getConfigurationEntity().setCountingChannelId(selectedId);
-            case "config:cat_counting:second_channel_select" -> configurationMessage.getConfigurationEntity().setCountingSpecialChannelId(selectedId);
+            case "config:cat_counting:channel_select" -> configurationMessage.update(config -> config.withCounting(config.counting().withChannelId(selectedId)));
+            case "config:cat_counting:second_channel_select" -> configurationMessage.update(config -> config.withCounting(config.counting().withSpecialChannelId(selectedId)));
             case "config:cat_markov:mentionable_blacklist_select" -> {
                 configurationMessage.pendingMarkovUserBlacklist.clear();
                 configurationMessage.pendingMarkovRoleBlacklist.clear();
@@ -387,12 +393,12 @@ public class ConfigurationCommand {
                 
                 configurationMessage.hasMarkovBlacklistChanged = true;
             }
-            case "config:cat_moderation:honey_pot:channel_select" -> configurationMessage.getConfigurationEntity().setModerationHoneypotChannelId(selectedId);
+            case "config:cat_moderation:honey_pot:channel_select" -> configurationMessage.update(config -> config.withModeration(config.moderation().withHoneypotChannelId(selectedId)));
             case "config:cat_moderation:rules:channel_select" -> configurationMessage.currentRulesChannelId = selectedId;
-            case "config:cat_welcome:channel_select" -> configurationMessage.getConfigurationEntity().setWelcomeChannelId(selectedId);
-            case "config:cat_welcome:join_role_select" -> configurationMessage.getConfigurationEntity().setJoinRoleId(selectedId);
-            case "config:cat_welcome:join_bot_role_select" -> configurationMessage.getConfigurationEntity().setJoinRoleBotId(selectedId);
-            case "config:cat_welcome:verified_role_select" -> configurationMessage.getConfigurationEntity().setRoleVerifiedId(selectedId);
+            case "config:cat_welcome:channel_select" -> configurationMessage.update(config -> config.withWelcome(config.welcome().withChannelId(selectedId)));
+            case "config:cat_welcome:join_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleId(selectedId)));
+            case "config:cat_welcome:join_bot_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleBotId(selectedId)));
+            case "config:cat_welcome:verified_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withRoleVerifiedId(selectedId)));
         }
         
         configurationMessage.hasChanged = true;
@@ -448,12 +454,11 @@ public class ConfigurationCommand {
                     return;
                 }
             }
-            case "config:cat_moderation:edit_rules:modal" -> configurationMessage.getConfigurationEntity().setRules(newValue);
-            case "config:cat_welcome:edit_join_message:modal" -> configurationMessage.getConfigurationEntity().setWelcomeJoinMessage(newValue);
-            case "config:cat_welcome:edit_leave_message:modal" -> configurationMessage.getConfigurationEntity().setWelcomeLeaveMessage(newValue);
+            case "config:cat_moderation:edit_rules:modal" -> configurationMessage.update(config -> config.withRules(newValue));
+            case "config:cat_welcome:edit_join_message:modal" -> configurationMessage.update(config -> config.withWelcome(config.welcome().withJoinMessage(newValue)));
+            case "config:cat_welcome:edit_leave_message:modal" -> configurationMessage.update(config -> config.withWelcome(config.welcome().withLeaveMessage(newValue)));
         }
         
-        configurationMessage.hasChanged = true;
         event.editComponents(switch(modalId) {
             case "config:cat_moderation:edit_rules:modal" -> createModerationMenuContainer(configurationMessage);
             case "config:cat_welcome:edit_join_message:modal", "config:cat_welcome:edit_leave_message:modal" -> createWelcomeMenuContainer(configurationMessage);
@@ -517,13 +522,15 @@ public class ConfigurationCommand {
             
             createToggleSection("Système de réponses automatique",
                 "Active ou désactive le système de réponses automatiques.",
-                "config:cat_autores:toggle", configurationMessage.getConfigurationEntity().autoResponseEnabled),
+                "config:cat_autores:toggle", configurationMessage.configuration.autoResponseEnabled()),
             
             createBottomRow(configurationMessage)
         );
     }
     
     private Container createCountingMenuContainer(ConfigurationMessage configurationMessage) {
+        ConfigurationEntity.Counting counting = configurationMessage.configuration.counting();
+        
         StringSelectMenu.Builder countingModeSelectMenuBuilder = StringSelectMenu.create("config:cat_counting:mode_select")
             .setPlaceholder("Sélectionnez un mode de comptage pour le salon de comptage spécial")
             .addOption("Comptage binaire", "binary", "Le salon de comptage compte uniquement en binaire (0 et 1).")
@@ -542,46 +549,46 @@ public class ConfigurationCommand {
             
             createToggleSection("Système de comptage",
                 "Active ou désactive le système de comptage.",
-                "config:cat_counting:toggle", configurationMessage.getConfigurationEntity().countingEnabled),
+                "config:cat_counting:toggle", counting.enabled()),
             
             createToggleSection("Commentaires de comptage",
                 "Autorise ou non les commentaires sur les messages de comptage (après le nombre).",
-                "config:cat_counting:comments:toggle", configurationMessage.getConfigurationEntity().countingCommentsEnabled, !configurationMessage.getConfigurationEntity().countingEnabled),
+                "config:cat_counting:comments:toggle", counting.commentsEnabled(), !counting.enabled()),
             
             createToggleSection("Pénalité en cas d'erreur de comptage",
                 "Active ou désactive la pénalité en cas d'erreur de comptage (le compteur est réinitialisé à 0).",
-                "config:cat_counting:penalty:toggle", configurationMessage.getConfigurationEntity().countingPenaltyEnabled, !configurationMessage.getConfigurationEntity().countingEnabled),
+                "config:cat_counting:penalty:toggle", counting.penaltyEnabled(), !counting.enabled()),
             
             TextDisplay.of("### Salon de comptage\n-# Le salon où le comptage est actif."),
             createChannelSelect("config:cat_counting:channel_select", "Sélectionnez un salon de comptage",
-                configurationMessage.getConfigurationEntity().countingChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
+                counting.channelId(), ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
             
             TextDisplay.of("### Salon de comptage spécial\n-# Le salon où le comptage spécial est actif."),
             createChannelSelect("config:cat_counting:second_channel_select", "Sélectionnez un salon de comptage",
-                configurationMessage.getConfigurationEntity().countingSpecialChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
+                counting.specialChannelId(), ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
             
             ActionRow.of(countingModeSelectMenu),
             
             Section.of(
                 Button.of(ButtonStyle.PRIMARY, "config:cat_counting:edit_number", "Définir le nombre", Emoji.fromUnicode("\uD83D\uDD22"))
-                    .withDisabled(!configurationMessage.getConfigurationEntity().countingEnabled),
+                    .withDisabled(!counting.enabled()),
                 TextDisplay.of("### Définir le nombre de comptage\n-# Définit le nombre actuel du salon de comptage à un nombre spécifique.")
             ),
             
             TextDisplay.of("### Réinitialiser le nombre\n-# Réinitialise le nombre actuel du salon de comptage à 0."),
             ActionRow.of(
                 Button.of(ButtonStyle.DANGER, "config:cat_counting:reset_number", "Salon de comptage", Emoji.fromUnicode("\uD83D\uDDD1️"))
-                    .withDisabled(!configurationMessage.getConfigurationEntity().countingEnabled),
+                    .withDisabled(!counting.enabled()),
                 Button.of(ButtonStyle.DANGER, "config:cat_counting:reset_number_special", "Salon de comptage spécial", Emoji.fromUnicode("\uD83D\uDDD1️"))
-                    .withDisabled(!configurationMessage.getConfigurationEntity().countingEnabled)
+                    .withDisabled(!counting.enabled())
             ),
             
             TextDisplay.of("### Réinitialiser l'auteur\n-# Réinitialise l'auteur du dernier nombre du salon de comptage."),
             ActionRow.of(
                 Button.of(ButtonStyle.DANGER, "config:cat_counting:reset_author", "Salon de comptage", Emoji.fromUnicode("\uD83D\uDC64"))
-                    .withDisabled(!configurationMessage.getConfigurationEntity().countingEnabled),
+                    .withDisabled(!counting.enabled()),
                 Button.of(ButtonStyle.DANGER, "config:cat_counting:reset_author_special", "Salon de comptage spécial", Emoji.fromUnicode("\uD83D\uDC64"))
-                    .withDisabled(!configurationMessage.getConfigurationEntity().countingEnabled)
+                    .withDisabled(!counting.enabled())
             ),
             
             createBottomRow(configurationMessage)
@@ -612,7 +619,7 @@ public class ConfigurationCommand {
             
             createToggleSection("Génération de messages de Markov",
                 "Active ou désactive le système de génération de messages de Markov.",
-                "config:cat_markov:toggle", configurationMessage.getConfigurationEntity().markovEnabled),
+                "config:cat_markov:toggle", configurationMessage.configuration.markovEnabled()),
             
             
             TextDisplay.of("### Blacklist de Markov"),
@@ -627,21 +634,24 @@ public class ConfigurationCommand {
     }
     
     private Container createModerationMenuContainer(ConfigurationMessage configurationMessage) {
+        ConfigurationEntity.Moderation moderation = configurationMessage.configuration.moderation();
+        String rules = configurationMessage.configuration.rules();
+        
         return Container.of(
             TextDisplay.of("# Configuration - Modération"),
             
             createToggleSection("Système de modération",
                 "Active ou désactive les commande de modération.",
-                "config:cat_moderation:toggle", configurationMessage.getConfigurationEntity().moderationEnabled),
+                "config:cat_moderation:toggle", moderation.enabled()),
             
             createToggleSection("Salon \"pot de miel\"",
                 "Active ou désactive le salon \"pot de miel\".",
-                "config:cat_moderation:honey_pot:toggle", configurationMessage.getConfigurationEntity().moderationHoneypotEnabled),
+                "config:cat_moderation:honey_pot:toggle", moderation.honeypotEnabled()),
             
             TextDisplay.of("### Salon \"pot de miel\""),
             TextDisplay.of("-# Le salon \"pot de miel\""),
             createChannelSelect("config:cat_moderation:honey_pot:channel_select", "Sélectionnez un salon pour le \"pot de miel\"",
-                configurationMessage.getConfigurationEntity().moderationHoneypotChannelId, ChannelType.TEXT),
+                moderation.honeypotChannelId(), ChannelType.TEXT),
             
             Section.of(
                 Button.primary("config:cat_moderation:edit_rules", "Modifier les règles du serveur"),
@@ -651,7 +661,7 @@ public class ConfigurationCommand {
             
             Section.of(
                 Button.success("config:cat_moderation:rules:send", "Envoyer les règles")
-                    .withDisabled(configurationMessage.getConfigurationEntity().rules == null || configurationMessage.getConfigurationEntity().rules.isEmpty() || configurationMessage.currentRulesChannelId == null),
+                    .withDisabled(rules == null || rules.isEmpty() || configurationMessage.currentRulesChannelId == null),
                 TextDisplay.of("### Envoyer les règles du serveur"),
                 TextDisplay.of("-# Envoie les règles du serveur dans un salon spécifique, avec un bouton de vérification à la fin. Le salon est choisi lors de l'envoi des règles.")
             ),
@@ -663,25 +673,28 @@ public class ConfigurationCommand {
     }
     
     private Container createWelcomeMenuContainer(ConfigurationMessage configurationMessage) {
+        ConfigurationEntity.Welcome welcome = configurationMessage.configuration.welcome();
+        ConfigurationEntity.Roles roles = configurationMessage.configuration.roles();
+        
         return Container.of(
             TextDisplay.of("# Configuration - Bienvenue"),
             
             createToggleSection("Système de bienvenue",
                 "Active ou désactive le système de bienvenue.",
-                "config:cat_welcome:toggle", configurationMessage.getConfigurationEntity().welcomeEnabled),
+                "config:cat_welcome:toggle", welcome.enabled()),
             
             TextDisplay.of("### Salon de bienvenue"),
             TextDisplay.of("-# Le salon où les messages de bienvenue et de départ sont envoyés."),
             createChannelSelect("config:cat_welcome:channel_select", "Sélectionnez un salon de bienvenue",
-                configurationMessage.getConfigurationEntity().welcomeChannelId, ChannelType.TEXT),
+                welcome.channelId(), ChannelType.TEXT),
             
             createToggleSection("Image de bienvenue",
                 "Active ou désactive l'image de bienvenue (une image avec le nom du membre qui rejoint et le nombre de membres du serveur).",
-                "config:cat_welcome:image:toggle", configurationMessage.getConfigurationEntity().welcomeImageEnabled, !configurationMessage.getConfigurationEntity().welcomeEnabled),
+                "config:cat_welcome:image:toggle", welcome.imageEnabled(), !welcome.enabled()),
             
             TextDisplay.of("### Message de bienvenue"),
             Section.of(
-                Button.primary("config:cat_welcome:edit_join_message", "Modifier le message de bienvenue").withDisabled(configurationMessage.getConfigurationEntity().welcomeImageEnabled),
+                Button.primary("config:cat_welcome:edit_join_message", "Modifier le message de bienvenue").withDisabled(welcome.imageEnabled()),
                 TextDisplay.of("-# Le message envoyé lorsqu'un membre rejoint le serveur. Incompatible avec l'image de bienvenue, qui désactive ce message pour les membres qui rejoignent.")
             ),
             Section.of(
@@ -693,13 +706,13 @@ public class ConfigurationCommand {
             TextDisplay.of("-# Les rôles à attribuer aux membres lorsqu'ils rejoignent le serveur."),
             TextDisplay.of("-# - Rôle à attribuer à tous les nouveaux membres."),
             createRoleSelect("config:cat_welcome:join_role_select", "Sélectionnez un rôle à attribuer aux nouveaux membres",
-                configurationMessage.getConfigurationEntity().joinRoleId),
+                roles.joinRoleId()),
             TextDisplay.of("-# - Rôle à attribuer aux nouveaux bots."),
             createRoleSelect("config:cat_welcome:join_bot_role_select", "Sélectionnez un rôle à attribuer aux nouveaux bots",
-                configurationMessage.getConfigurationEntity().joinRoleBotId),
+                roles.joinRoleBotId()),
             TextDisplay.of("-# - Rôle à attribuer aux membres vérifiés (après avoir passé la vérification)."),
             createRoleSelect("config:cat_welcome:verified_role_select", "Sélectionnez un rôle à attribuer aux membres vérifiés",
-                configurationMessage.getConfigurationEntity().roleVerifiedId),
+                roles.roleVerifiedId()),
             
             createBottomRow(configurationMessage)
         );

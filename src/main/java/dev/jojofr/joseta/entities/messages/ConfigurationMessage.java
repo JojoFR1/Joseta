@@ -9,9 +9,10 @@ import dev.jojofr.joseta.utils.BotCache;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 public class ConfigurationMessage {
-    public ConfigurationEntity configuration;
+    public volatile ConfigurationEntity configuration;
     public Set<Long> pendingMarkovUserBlacklist;
     public Set<Long> pendingMarkovRoleBlacklist;
     public Set<Long> pendingMarkovChannelBlacklist;
@@ -24,7 +25,7 @@ public class ConfigurationMessage {
     public final Instant timestamp;
     
     public ConfigurationMessage(long guildId, Instant timestamp) {
-        this.configuration = new ConfigurationEntity(BotCache.getConfiguration(guildId));
+        this.configuration = BotCache.getConfiguration(guildId);
         
         this.pendingMarkovUserBlacklist = new HashSet<>();
         this.pendingMarkovRoleBlacklist = new HashSet<>();
@@ -37,7 +38,8 @@ public class ConfigurationMessage {
         this.timestamp = timestamp;
     }
     
-    public ConfigurationEntity getConfigurationEntity() {
-        return configuration;
+    public synchronized void update(UnaryOperator<ConfigurationEntity> change) {
+        configuration = change.apply(configuration);
+        hasChanged = true;
     }
 }

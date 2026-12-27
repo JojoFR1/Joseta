@@ -149,7 +149,7 @@ public class ModerationCommands {
     {
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
         
-        if (!config.moderationEnabled) {
+        if (!config.moderation().enabled()) {
             event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }
@@ -365,7 +365,7 @@ public class ModerationCommands {
     public void unban(SlashCommandInteractionEvent event,
                       @Option(description = "L'identifiant du membre à débannir.", required = true, autoComplete = true) String userId)
     {
-        if (!BotCache.getConfiguration(event.getGuild().getIdLong()).moderationEnabled) {
+        if (!BotCache.getConfiguration(event.getGuild().getIdLong()).moderation().enabled()) {
             event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }
@@ -390,7 +390,7 @@ public class ModerationCommands {
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
         Member executor = event.getMember();
         
-        if (!config.moderationEnabled) {
+        if (!config.moderation().enabled()) {
             event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return false;
         }

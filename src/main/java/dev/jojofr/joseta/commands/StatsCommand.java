@@ -222,7 +222,7 @@ public class StatsCommand {
         DiscordTimestamp timestampJoined = DiscordTimestamp.from(member.getTimeJoined());
         
         StringBuilder countingContent = new StringBuilder();
-        if (statsMessage.config.countingChannelId != null) {
+        if (statsMessage.config.counting().channelId() != null) {
             countingContent.append(
                 """
                 ### 🔢 Comptage
@@ -232,7 +232,7 @@ public class StatsCommand {
                 """.formatted(statsMessage.getCountingSuccess(), statsMessage.getCountingFail(), statsMessage.getSuccessRate(statsMessage.getCountingSuccess(), statsMessage.getCountingFail()))
             );
         }
-        if (statsMessage.config.countingSpecialChannelId != null) {
+        if (statsMessage.config.counting().specialChannelId() != null) {
             countingContent.append(
                 """
                 ### ✨ Comptage spécial

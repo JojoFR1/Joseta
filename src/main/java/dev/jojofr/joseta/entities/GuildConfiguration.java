@@ -61,17 +61,17 @@ public class GuildConfiguration {
     }
     
     public TextChannel getWelcomeChannel(Guild guild) {
-        Long id = configuration.welcomeChannelId;
+        Long id = configuration.welcome().channelId();
         return id == null ? null : guild.getTextChannelById(id);
     }
     
     public Role getJoinRole(Guild guild) {
-        Long id = configuration.joinRoleId;
+        Long id = configuration.roles().joinRoleId();
         return id == null ? null : guild.getRoleById(id);
     }
     
     public Role getJoinBotRole(Guild guild) {
-        Long id = configuration.joinRoleBotId;
+        Long id = configuration.roles().joinRoleBotId();
         return id == null ? null : guild.getRoleById(id);
     }
 }
