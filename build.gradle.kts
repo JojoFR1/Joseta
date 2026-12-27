@@ -5,7 +5,6 @@ plugins {
     java
     application
     alias(libs.plugins.shadow)
-    alias(libs.plugins.jandex)
 }
 
 group = "dev.jojofr.joseta"
@@ -30,9 +29,6 @@ dependencies {
     }
 
     implementation(libs.logback.classic)
-    implementation(libs.dotenv)
-
-    implementation(libs.jandex)
 
     implementation(libs.postgresql)
     implementation(libs.hikari)
@@ -47,12 +43,9 @@ dependencies {
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform)
 
-    testImplementation(libs.testcontainers.junit)
-    testImplementation(libs.testcontainers.postgresql)
-
-    testImplementation(libs.assertj)
+    testImplementation(libs.postgres.embedded)
+    testImplementation(platform(libs.postgres.binaries))
 }
-jandex { version = libs.versions.jandex }
 
 tasks.withType<JavaCompile> {
     options.encoding = "UTF-8"
@@ -61,7 +54,6 @@ tasks.withType<JavaCompile> {
 }
 
 tasks.shadowJar {
-    dependsOn(tasks.named("jandex"))
     archiveFileName = "JosetaBot.jar"
 
     mergeServiceFiles()

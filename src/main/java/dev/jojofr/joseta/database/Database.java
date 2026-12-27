@@ -2,33 +2,40 @@ package dev.jojofr.joseta.database;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import dev.jojofr.joseta.database.daos.MarkovBlacklistDao;
-import dev.jojofr.joseta.database.entities.SanctionEntity;
+import dev.jojofr.joseta.database.daos.*;
+import dev.jojofr.joseta.database.entities.*;
 import dev.jojofr.joseta.utils.Log;
 import org.flywaydb.core.Flyway;
-import org.jdbi.v3.core.HandleCallback;
-import org.jdbi.v3.core.HandleConsumer;
 import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.core.argument.AbstractArgumentFactory;
 import org.jdbi.v3.core.argument.Argument;
-import org.jdbi.v3.core.async.JdbiExecutor;
 import org.jdbi.v3.core.config.ConfigRegistry;
-import org.jdbi.v3.core.extension.ExtensionCallback;
-import org.jdbi.v3.core.extension.ExtensionConsumer;
+import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.jdbi.v3.postgres.PostgresPlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 
+import javax.sql.DataSource;
 import java.sql.Types;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 public class Database {
     private static HikariDataSource dataSource;
     private static Jdbi jdbi;
     
-    private static ExecutorService executorService;
-    private static JdbiExecutor executor;
+    private static ExecutorService executor;
+    private static ExecutorService messageWriter;
+    
+    private static BotDao bot;
+    private static GuildDao guilds;
+    private static ConfigurationDao configurations;
+    private static MarkovBlacklistDao markovBlacklist;
+    private static UserDao users;
+    private static SanctionDao sanctions;
+    private static ReminderDao reminders;
+    private static MessageDao messages;
+    private static MessageAttachmentDao messageAttachments;
     
     public static boolean initialize(String user, String password, String host, String port, String database) {
         if (user == null || user.isBlank()) {
@@ -53,8 +60,8 @@ public class Database {
         config.setJdbcUrl(url);
         config.setUsername(user);
         config.setPassword(password);
-        config.setMaximumPoolSize(10);
-        config.setMinimumIdle(2);
+        config.setMaximumPoolSize(6);
+        config.setMinimumIdle(1);
         config.setConnectionTimeout(10_000);
         config.setIdleTimeout(600_000);
         config.setMaxLifetime(1_800_000);
@@ -63,50 +70,20 @@ public class Database {
         try {
             dataSource = new HikariDataSource(config);
             
-            Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:database")
-                .validateMigrationNaming(true)
-                .loggers("slf4j")
-                .load()
-                .migrate();
+            jdbi = connect(dataSource);
             
-            jdbi = Jdbi.create(dataSource);
-            jdbi.installPlugin(new SqlObjectPlugin()).installPlugin (new PostgresPlugin());
+            bot = jdbi.onDemand(BotDao.class);
+            guilds = jdbi.onDemand(GuildDao.class);
+            configurations = jdbi.onDemand(ConfigurationDao.class);
+            markovBlacklist = jdbi.onDemand(MarkovBlacklistDao.class);
+            users = jdbi.onDemand(UserDao.class);
+            sanctions = jdbi.onDemand(SanctionDao.class);
+            reminders = jdbi.onDemand(ReminderDao.class);
+            messages = jdbi.onDemand(MessageDao.class);
+            messageAttachments = jdbi.onDemand(MessageAttachmentDao.class);
             
-            jdbi.registerColumnMapper(SanctionEntity.SanctionType.class, (rs, col, ctx) -> {
-                String value = rs.getString(col);
-                if (value == null) return null;
-                
-                return switch (value.charAt(0)) {
-                    case 'W' -> SanctionEntity.SanctionType.WARN;
-                    case 'T' -> SanctionEntity.SanctionType.TIMEOUT;
-                    case 'K' -> SanctionEntity.SanctionType.KICK;
-                    case 'B' -> SanctionEntity.SanctionType.BAN;
-                    default -> throw new IllegalArgumentException("Unknown SanctionType code: " + value);
-                };
-            });
-            jdbi.registerColumnMapper(MarkovBlacklistDao.EntityType.class, (rs, col, ctx) -> {
-                String value = rs.getString(col);
-                if (value == null) return null;
-                
-                return MarkovBlacklistDao.EntityType.valueOf(value);
-            });
-            jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {
-                @Override
-                protected Argument build(SanctionEntity.SanctionType value, ConfigRegistry config) {
-                    return (position, statement, ctx) -> statement.setString(position, String.valueOf(value.code));
-                }
-            });
-            jdbi.registerArgument(new AbstractArgumentFactory<MarkovBlacklistDao.EntityType>(Types.VARCHAR) {
-                @Override
-                protected Argument build(MarkovBlacklistDao.EntityType value, ConfigRegistry config) {
-                    return (position, statement, ctx) -> statement.setString(position, value.name());
-                }
-            });
-            
-            executorService = Executors.newFixedThreadPool(8);
-            executor = JdbiExecutor.create(jdbi, executorService);
+            executor = Executors.newFixedThreadPool(4);
+            messageWriter = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("MessageWriter").factory());
             
             return true;
         } catch (Exception e) {
@@ -115,66 +92,82 @@ public class Database {
         }
     }
     
-    public static void close() {
-        if (executorService != null) executorService.close();
-        if (dataSource != null) dataSource.close();
-    }
-    
-    public static Jdbi getJdbi() {
-        if (jdbi == null) throw new IllegalStateException("The database is not initialized. Call Database.initialize(...) first.");
+    static Jdbi connect(DataSource dataSource) {
+        Flyway.configure()
+            .dataSource(dataSource)
+            .locations("classpath:database")
+            .validateMigrationNaming(true)
+            .loggers("slf4j")
+            .load()
+            .migrate();
+        
+        Jdbi jdbi = Jdbi.create(dataSource);
+        jdbi.installPlugin(new SqlObjectPlugin()).installPlugin(new PostgresPlugin());
+        
+        jdbi.registerRowMapper(ConstructorMapper.factory(GuildEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(MessageEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(MessageAttachmentEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(SanctionEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(ReminderEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(UserEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(ConfigurationEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(LeaderboardEntry.class));
+        
+        jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {
+            @Override
+            protected Argument build(SanctionEntity.SanctionType value, ConfigRegistry config) {
+                return (position, statement, ctx) -> statement.setString(position, String.valueOf(value.code));
+            }
+        });
+        jdbi.registerColumnMapper(SanctionEntity.SanctionType.class, (rs, column, ctx) -> SanctionEntity.SanctionType.fromCode(rs.getString(column)));
+        
         return jdbi;
     }
     
-    public static JdbiExecutor getExecutor() {
-        if (executor == null) throw new IllegalStateException("The database is not initialized. Call Database.initialize(...) first.");
-        return executor;
+    public static void close() {
+        if (messageWriter != null) messageWriter.close();
+        if (executor != null) executor.close();
+        if (dataSource != null) dataSource.close();
     }
     
-    public static <R, E> R withExtension(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
-        return getJdbi().withExtension(extensionType, callback);
-    }
+    public static BotDao bot() { return bot; }
+    public static GuildDao guilds() { return guilds; }
+    public static ConfigurationDao configurations() { return configurations; }
+    public static MarkovBlacklistDao markovBlacklist() { return markovBlacklist; }
+    public static UserDao users() { return users; }
+    public static SanctionDao sanctions() { return sanctions; }
+    public static ReminderDao reminders() { return reminders; }
+    public static MessageDao messages() { return messages; }
+    public static MessageAttachmentDao messageAttachments() { return messageAttachments; }
     
-    public static <R, E> CompletionStage<R> withExtensionAsync(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
-        return getExecutor().withExtension(extensionType, callback);
-    }
+    /**
+     * Runs several DAO calls in one transaction, either all of them are saved, or none.
+     * <p>
+     * JDBI ties the transaction to the current thread, so every DAO called in the task joins it. A call made from
+     * another thread ({@link #runAsync}, or a JDA {@code queue()} callback) does not.
+     */
+    public static void useTransaction(Runnable task) { jdbi.useTransaction(handle -> task.run()); }
     
-    public static <E> void useExtension(Class<E> extensionType, ExtensionConsumer<E, RuntimeException> callback) {
-        getJdbi().useExtension(extensionType, callback);
-    }
+    /** Same as {@link #useTransaction(Runnable)}, but returns a value. */
+    public static <R> R inTransaction(Supplier<R> task) { return jdbi.inTransaction(handle -> task.get()); }
     
-    public static <E> CompletionStage<Void> useExtensionAsync(Class<E> extensionType, ExtensionConsumer<E, RuntimeException> callback) {
-        return getExecutor().useExtension(extensionType, callback);
-    }
+    /** The threads for the database work that must not block the caller. For a task without a result, prefer {@link #runAsync}. */
+    public static ExecutorService getExecutor() { return executor; }
     
-    public static <R> R withHandle(HandleCallback<R, RuntimeException> callback) {
-        return getJdbi().withHandle(callback);
-    }
+    /**
+     * Runs a task in the background, and logs its failure.
+     *
+     * @param action What the task does, for the log if it fails (e.g. "add voice time")
+     */
+    public static void runAsync(String action, Runnable task) { execute(executor, action, task); }
     
-    public static <R> CompletionStage<R> withHandleAsync(HandleCallback<R, RuntimeException> callback) {
-        return getExecutor().withHandle(callback);
-    }
+    /** Same as {@link #runAsync}, but the task run one by one, in the order they were queued. */
+    public static void queueMessageWrite(String action, Runnable task) { execute(messageWriter, action, task); }
     
-    public static void useHandle(HandleConsumer<RuntimeException> callback) {
-        getJdbi().useHandle(callback);
-    }
-    
-    public static CompletionStage<Void> useHandleAsync(HandleConsumer<RuntimeException> callback) {
-        return getExecutor().useHandle(callback);
-    }
-    
-    public static <R> R inTransaction(HandleCallback<R, RuntimeException> callback) {
-        return getJdbi().inTransaction(callback);
-    }
-    
-    public static <R> CompletionStage<R> inTransactionAsync(HandleCallback<R, RuntimeException> callback) {
-        return getExecutor().inTransaction(callback);
-    }
-    
-    public static void useTransaction(HandleConsumer<RuntimeException> callback) {
-        getJdbi().useTransaction(callback);
-    }
-    
-    public static CompletionStage<Void> useTransactionAsync(HandleConsumer<RuntimeException> callback) {
-        return getExecutor().useTransaction(callback);
+    public static void execute(ExecutorService executor, String action, Runnable task) {
+        executor.execute(() -> {
+            try { task.run(); }
+            catch (RuntimeException e) { Log.err("Failed to {} in the database.", e, action); }
+        });
     }
 }

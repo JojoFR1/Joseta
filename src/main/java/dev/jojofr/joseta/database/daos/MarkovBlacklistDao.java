@@ -11,20 +11,20 @@ import java.util.Set;
 public interface MarkovBlacklistDao {
     @SqlUpdate("""
             INSERT INTO markov_blacklist (guild_id, entity_id, type)
-            VALUES (:guildId, :entityId, CAST(:type AS ENTITY_TYPE))
+            VALUES (:guildId, :entityId, :type)
             ON CONFLICT (guild_id, entity_id) DO NOTHING
         """)
     void add(long guildId, EntityType type, long entityId);
     @SqlBatch("""
             INSERT INTO markov_blacklist (guild_id, entity_id, type)
-            VALUES (:guildId, :entityIds, CAST(:type AS ENTITY_TYPE))
+            VALUES (:guildId, :entityIds, :type)
             ON CONFLICT (guild_id, entity_id) DO NOTHING
         """)
     void addAll(long guildId, EntityType type, Iterable<Long> entityIds);
     
     @SqlQuery("SELECT entity_id FROM markov_blacklist WHERE guild_id = :guildId")
     Set<Long> getAllIds(long guildId);
-    @SqlQuery("SELECT entity_id FROM markov_blacklist WHERE guild_id = :guildId AND type = CAST(:type AS ENTITY_TYPE)")
+    @SqlQuery("SELECT entity_id FROM markov_blacklist WHERE guild_id = :guildId AND type = :type")
     Set<Long> getIds(long guildId, EntityType type);
     
     @SqlQuery("SELECT EXISTS (SELECT 1 FROM markov_blacklist WHERE guild_id = :guildId AND entity_id = :entityId)")
@@ -34,10 +34,15 @@ public interface MarkovBlacklistDao {
     
     @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND entity_id = :entityId")
     void remove(long guildId, long entityId);
-    @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND entity_id IN (<entityIds>) AND type = CAST(:type AS ENTITY_TYPE)")
+    @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND entity_id IN (<entityIds>) AND type = :type")
     void removeAll(long guildId, EntityType type, @BindList("entityIds") Iterable<Long> entityIds);
-    @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND type = CAST(:type AS ENTITY_TYPE);")
+    @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND type = :type")
     void clearByType(long guildId, EntityType type);
+    
+    default void replaceAll(long guildId, EntityType type, Iterable<Long> entityIds) {
+        clearByType(guildId, type);
+        addAll(guildId, type, entityIds);
+    }
     
     enum EntityType { USER, ROLE, CHANNEL }
 }

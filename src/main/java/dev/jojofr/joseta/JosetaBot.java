@@ -3,28 +3,31 @@ package dev.jojofr.joseta;
 import ch.qos.logback.classic.Level;
 import dev.jojofr.joseta.annotations.EventProcessor;
 import dev.jojofr.joseta.annotations.InteractionProcessor;
+import dev.jojofr.joseta.annotations.Modules;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.BotDao;
 import dev.jojofr.joseta.events.MiscEvents;
 import dev.jojofr.joseta.events.ScheduledEvents;
-import dev.jojofr.joseta.utils.DotenvDebug;
-import dev.jojofr.joseta.utils.JandexLoader;
+import dev.jojofr.joseta.utils.Env;
 import dev.jojofr.joseta.utils.Log;
-import io.github.cdimascio.dotenv.Dotenv;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.entities.Activity;
+import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.utils.ChunkingFilter;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
+import okhttp3.ConnectionPool;
 import okhttp3.OkHttpClient;
-import org.jboss.jandex.Index;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 
 public class JosetaBot {
-    private static JDA botInstance;
+    private static volatile JDA botInstance;
     public static JDA get() { return botInstance; }
     
     public static boolean debug = false;
@@ -38,36 +41,37 @@ public class JosetaBot {
      * TODO modernize old code to be more clean and similar to the newer code
      * TODO (very unlikely) add a web dashboard
      */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         if (args.length > 0) {
             debug = args[0].equals("--debug");
             Log.setLevel(Level.DEBUG);
         }
-        Dotenv dotenv = DotenvDebug.load(debug);
+        Env env = Env.load(Path.of(".env"), debug);
         
-        if (!Database.initialize(dotenv.get("DATABASE_USER"), dotenv.get("DATABASE_PASSWORD"), dotenv.get("DATABASE_HOST"), dotenv.get("DATABASE_PORT"), dotenv.get("DATABASE_NAME"))) {
+        if (!Database.initialize(env.get("DATABASE_USER"), env.get("DATABASE_PASSWORD"), env.get("DATABASE_HOST"), env.get("DATABASE_PORT"), env.get("DATABASE_NAME"))) {
             Log.err("Database initialization failed. Exiting...");
             System.exit(1);
         }
         
-        botInstance = JDABuilder.createDefault(dotenv.get("TOKEN"))
-            .setMemberCachePolicy(MemberCachePolicy.ALL)
-            .enableIntents(
+        JDABuilder builder = JDABuilder.createLight(env.get("TOKEN"),
                 GatewayIntent.GUILD_MESSAGES,
                 GatewayIntent.GUILD_MEMBERS,
-                GatewayIntent.MESSAGE_CONTENT,
-                GatewayIntent.GUILD_VOICE_STATES
-            ).enableCache(
-                CacheFlag.VOICE_STATE
-            )
+                GatewayIntent.GUILD_MODERATION,
+                GatewayIntent.GUILD_VOICE_STATES,
+                GatewayIntent.MESSAGE_CONTENT
+            ).enableCache(CacheFlag.VOICE_STATE)
+            .setMemberCachePolicy(MemberCachePolicy.ALL)
+            .setChunkingFilter(ChunkingFilter.ALL)
+            .setHttpClientBuilder(new OkHttpClient.Builder().connectionPool(new ConnectionPool(2, 5, TimeUnit.MINUTES)))
             .setStatus(OnlineStatus.DO_NOT_DISTURB)
-            .setActivity(Activity.watching("🇫🇷 Mindustry France."))
-            .build();
+            .setActivity(Activity.watching("🇫🇷 Mindustry France."));
         
-        Index globalIndex = JandexLoader.load();
+        // The listeners must exist before build(): it connects in the background, and events received before them are lost
+        Collection<CommandData> commands = InteractionProcessor.initialize(builder, Modules.interactions());
+        EventProcessor.initialize(builder, Modules.events());
         
-        InteractionProcessor.initialize(botInstance, globalIndex);
-        EventProcessor.initialize(botInstance, globalIndex);
+        botInstance = builder.build();
+        botInstance.updateCommands().addCommands(commands).queue();
         
         registerShutdown(botInstance);
         
@@ -107,7 +111,7 @@ public class JosetaBot {
                 bot.shutdownNow();
             }
             
-            Database.useExtension(BotDao.class, dao -> dao.setLastOnline());
+            Database.bot().setLastOnline();
             
             Database.close();
         }, "ShutdownThread"));

@@ -2,9 +2,6 @@
 jda = "6.8.0"
 jda-dev = "44576a6214"
 logback = "1.6.10"
-dotenv = "3.3.0"
-
-jandex = "3.6.1"
 
 postgresql = "42.7.15"
 hikari = "7.1.0"
@@ -13,19 +10,15 @@ jdbi = "3.55.0"
 flyway = "13.15.0"
 
 junit = "6.1.3"
-testcontainers = "2.0.5"
-assertj = "3.27.7"
+postgres-embedded = "2.2.3"
+postgres-binaries = "18.7.0"
 
 shadow = "9.6.1"
-jandexPlugin = "2.3.0"
 
 [libraries]
 jda = { group = "net.dv8tion", name = "JDA", version.ref = "jda" }
 jda-dev = { group = "io.github.freya022", name = "JDA", version.ref = "jda-dev" }
 logback-classic = { group = "ch.qos.logback", name = "logback-classic", version.ref = "logback" }
-dotenv = { group = "io.github.cdimascio", name = "dotenv-java", version.ref = "dotenv" }
-
-jandex = { group = "io.smallrye", name = "jandex", version.ref = "jandex" }
 
 postgresql = { group = "org.postgresql", name = "postgresql", version.ref = "postgresql" }
 hikari = { group = "com.zaxxer", name = "HikariCP", version.ref = "hikari" }
@@ -40,11 +33,8 @@ flyway-postgresql = { group = "org.flywaydb", name = "flyway-database-postgresql
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit" }
 junit-platform = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
 
-testcontainers-junit = { group = "org.testcontainers", name = "testcontainers-junit-jupiter", version.ref = "testcontainers" }
-testcontainers-postgresql = { group = "org.testcontainers", name = "testcontainers-postgresql", version.ref = "testcontainers" }
-
-assertj = { group = "org.assertj", name = "assertj-core", version.ref = "assertj" }
+postgres-embedded = { group = "io.zonky.test", name = "embedded-postgres", version.ref = "postgres-embedded" }
+postgres-binaries = { group = "io.zonky.test.postgres", name = "embedded-postgres-binaries-bom", version.ref = "postgres-binaries" }
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }
-jandex = { id = "org.kordamp.gradle.jandex", version.ref = "jandexPlugin" }

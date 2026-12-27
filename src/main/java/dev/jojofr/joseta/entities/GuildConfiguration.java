@@ -11,24 +11,16 @@ import javax.imageio.ImageIO;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
-import java.util.HashSet;
 import java.util.Set;
 
 public class GuildConfiguration {
-    public final ConfigurationEntity configuration;
-    public Set<Long> markovBlacklistIds = new HashSet<>();
+    public volatile ConfigurationEntity configuration;
+    public volatile Set<Long> markovBlacklistIds;
+    public volatile Color accentColor;
     
-    public Color accentColor = null;
-    
-    public GuildConfiguration(ConfigurationEntity configuration) {
+    public GuildConfiguration(ConfigurationEntity configuration, Set<Long> markovBlacklistIds) {
         this.configuration = configuration;
-    }
-    
-    public GuildConfiguration(GuildConfiguration other) {
-        this.configuration = new ConfigurationEntity(other.configuration);
-        this.markovBlacklistIds = new HashSet<>(other.markovBlacklistIds);
-        
-        this.accentColor = other.accentColor;
+        this.markovBlacklistIds = markovBlacklistIds;
     }
     
     public void updateAccentColor(Guild guild) {
@@ -60,21 +52,25 @@ public class GuildConfiguration {
                 Log.err("Failed to update accent color for guild: {} (ID: {})", e, guild.getName(), guild.getIdLong());
                 accentColor = Color.GRAY;
             }
+        }).exceptionally(e -> {
+            Log.err("Failed to download the icon of guild: {} (ID: {})", e, guild.getName(), guild.getIdLong());
+            accentColor = Color.GRAY;
+            return null;
         });
     }
     
     public TextChannel getWelcomeChannel(Guild guild) {
-        Long id = configuration.welcomeChannelId;
+        Long id = configuration.welcome().channelId();
         return id == null ? null : guild.getTextChannelById(id);
     }
     
     public Role getJoinRole(Guild guild) {
-        Long id = configuration.joinRoleId;
+        Long id = configuration.roles().joinRoleId();
         return id == null ? null : guild.getRoleById(id);
     }
     
     public Role getJoinBotRole(Guild guild) {
-        Long id = configuration.joinRoleBotId;
+        Long id = configuration.roles().joinRoleBotId();
         return id == null ? null : guild.getRoleById(id);
     }
 }

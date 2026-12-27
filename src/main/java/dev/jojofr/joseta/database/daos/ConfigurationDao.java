@@ -1,8 +1,7 @@
 package dev.jojofr.joseta.database.daos;
 
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
-import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
-import org.jdbi.v3.sqlobject.customizer.BindFields;
+import org.jdbi.v3.sqlobject.customizer.BindMethods;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 
@@ -18,12 +17,12 @@ public interface ConfigurationDao {
             counting_enabled, counting_comments_enabled, counting_penalty_enabled, counting_channel_id, counting_special_channel_id
         ) VALUES (
             :guildId,
-            :welcomeEnabled, :welcomeImageEnabled, :welcomeChannelId, :welcomeJoinMessage, :welcomeLeaveMessage,
-            :joinRoleId, :joinRoleBotId, :roleVerifiedId,
+            :welcome.enabled, :welcome.imageEnabled, :welcome.channelId, :welcome.joinMessage, :welcome.leaveMessage,
+            :roles.joinRoleId, :roles.joinRoleBotId, :roles.roleVerifiedId,
             :markovEnabled,
-            :moderationEnabled, :moderationHoneypotEnabled, :moderationHoneypotChannelId, :rules,
+            :moderation.enabled, :moderation.honeypotEnabled, :moderation.honeypotChannelId, :rules,
             :autoResponseEnabled,
-            :countingEnabled, :countingCommentsEnabled, :countingPenaltyEnabled, :countingChannelId, :countingSpecialChannelId
+            :counting.enabled, :counting.commentsEnabled, :counting.penaltyEnabled, :counting.channelId, :counting.specialChannelId
         ) ON CONFLICT (guild_id) DO UPDATE SET
             welcome_enabled = EXCLUDED.welcome_enabled,
             welcome_image_enabled = EXCLUDED.welcome_image_enabled,
@@ -45,9 +44,8 @@ public interface ConfigurationDao {
             counting_channel_id = EXCLUDED.counting_channel_id,
             counting_special_channel_id = EXCLUDED.counting_special_channel_id
     """)
-    void upsert(@BindFields ConfigurationEntity configurationEntity);
+    void upsert(@BindMethods ConfigurationEntity configurationEntity);
     
     @SqlQuery("SELECT * FROM configurations WHERE guild_id = :guildId")
-    @RegisterFieldMapper(value = ConfigurationEntity.class)
     ConfigurationEntity getByGuildId(long guildId);
 }

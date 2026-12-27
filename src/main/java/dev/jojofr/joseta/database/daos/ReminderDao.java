@@ -1,19 +1,19 @@
 package dev.jojofr.joseta.database.daos;
 
 import dev.jojofr.joseta.database.entities.ReminderEntity;
-import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
-import org.jdbi.v3.sqlobject.customizer.BindFields;
+import org.jdbi.v3.sqlobject.customizer.BindMethods;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface ReminderDao {
     @SqlUpdate("""
-        INSERT INTO reminders (guild_id, channel_id, user_id, text, remind_at, repeat_after, dm, repeat)
-        VALUES (:guildId, :channelId, :userId, :text, :remindAt, :repeatAfter, :dm, :repeat)
+        INSERT INTO reminders (guild_id, channel_id, user_id, text, created_at, remind_at, repeat_after, dm, repeat)
+        VALUES (:guildId, :channelId, :userId, :text, :createdAt, :remindAt, :repeatAfter, :dm, :repeat)
     """)
-    void insert(@BindFields ReminderEntity reminder);
+    void insert(@BindMethods ReminderEntity reminder);
     
     @SqlUpdate("""
         UPDATE reminders SET
@@ -21,14 +21,15 @@ public interface ReminderDao {
             remind_at = :remindAt, repeat_after = :repeatAfter, dm = :dm, repeat = :repeat
         WHERE id = :id
     """)
-    void update(@BindFields ReminderEntity reminder);
+    void update(@BindMethods ReminderEntity reminder);
+    
+    @SqlUpdate("UPDATE reminders SET remind_at = :remindAt WHERE id = :id")
+    void reschedule(long id, Instant remindAt);
     
     @SqlQuery("SELECT * FROM reminders WHERE guild_id = :guildId AND user_id = :userId ORDER BY remind_at")
-    @RegisterFieldMapper(value = ReminderEntity.class)
     List<ReminderEntity> getByUserId(long guildId, long userId);
     
     @SqlQuery("SELECT * FROM reminders WHERE remind_at <= NOW()")
-    @RegisterFieldMapper(value = ReminderEntity.class)
     List<ReminderEntity> getExpiredReminders();
     
     @SqlUpdate("DELETE FROM reminders WHERE id = :id")

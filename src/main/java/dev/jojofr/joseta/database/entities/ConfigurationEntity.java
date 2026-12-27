@@ -1,213 +1,64 @@
 package dev.jojofr.joseta.database.entities;
 
-import net.dv8tion.jda.api.entities.Role;
-import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
+import org.jdbi.v3.core.mapper.Nested;
 
-import java.lang.reflect.Field;
-
-public class ConfigurationEntity {
-    public long guildId;
-    
-    public boolean welcomeEnabled = false;
-    public boolean welcomeImageEnabled = false;
-    public Long welcomeChannelId;
-    public String welcomeJoinMessage = "Bienvenue {{user}} !";
-    public String welcomeLeaveMessage= "**{{userName}}** nous a quitté...";
-    public Long joinRoleId;
-    public Long joinRoleBotId;
-    public Long roleVerifiedId;
-    
-    public boolean markovEnabled = false;
-    
-    public boolean moderationEnabled = true;
-    public boolean moderationHoneypotEnabled = false;
-    public Long moderationHoneypotChannelId;
-    public String rules = "";
-    
-     public boolean autoResponseEnabled = false;
-    
-     public boolean countingEnabled = false;
-     public boolean countingCommentsEnabled = false;
-     public boolean countingPenaltyEnabled = false;
-     public Long countingChannelId;
-     public Long countingSpecialChannelId;
-    
-    // A non-private and no-arg constructor is required by JDBI
-    protected ConfigurationEntity() {}
-    public ConfigurationEntity(long guildId) { this.guildId = guildId; }
-    public ConfigurationEntity(ConfigurationEntity other) {
-        this.guildId = other.guildId;
-        this.welcomeEnabled = other.welcomeEnabled;
-        this.welcomeImageEnabled = other.welcomeImageEnabled;
-        this.welcomeChannelId = other.welcomeChannelId;
-        this.welcomeJoinMessage = other.welcomeJoinMessage;
-        this.welcomeLeaveMessage = other.welcomeLeaveMessage;
-        this.joinRoleId = other.joinRoleId;
-        this.joinRoleBotId = other.joinRoleBotId;
-        this.roleVerifiedId = other.roleVerifiedId;
-        this.markovEnabled = other.markovEnabled;
-        this.moderationEnabled = other.moderationEnabled;
-        this.moderationHoneypotEnabled = other.moderationHoneypotEnabled;
-        this.moderationHoneypotChannelId = other.moderationHoneypotChannelId;
-        this.rules = other.rules;
-        this.autoResponseEnabled = other.autoResponseEnabled;
-        this.countingEnabled = other.countingEnabled;
-        this.countingCommentsEnabled = other.countingCommentsEnabled;
-        this.countingPenaltyEnabled = other.countingPenaltyEnabled;
-        this.countingChannelId = other.countingChannelId;
-        this.countingSpecialChannelId = other.countingSpecialChannelId;
+public record ConfigurationEntity(
+    long guildId,
+    @Nested("welcome") Welcome welcome,
+    @Nested Roles roles,
+    @Nested("moderation") Moderation moderation,
+    @Nested("counting") Counting counting,
+    String rules,
+    boolean markovEnabled,
+    boolean autoResponseEnabled
+) {
+    public static ConfigurationEntity create(long guildId) {
+        return new ConfigurationEntity(
+            guildId,
+            new Welcome(false, false, null, "Bienvenue {{user}} !", "**{{userName}}** nous a quitté..."),
+            new Roles(null, null, null),
+            new Moderation(true, false, null),
+            new Counting(false, false, false, null, null),
+            "",
+            false,
+            false
+        );
     }
     
-    public ConfigurationEntity setGuildId(Long guildId) {
-        if (guildId != null) this.guildId = guildId;
-        return this;
+    public ConfigurationEntity withWelcome(Welcome welcome) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withRoles(Roles roles) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withModeration(Moderation moderation) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withCounting(Counting counting) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withRules(String rules) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withMarkovEnabled(boolean markovEnabled) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    public ConfigurationEntity withAutoResponseEnabled(boolean autoResponseEnabled) { return new ConfigurationEntity(guildId, welcome, roles, moderation, counting, rules, markovEnabled, autoResponseEnabled); }
+    
+    public record Welcome(boolean enabled, boolean imageEnabled, Long channelId, String joinMessage, String leaveMessage) {
+        public Welcome withEnabled(boolean enabled) { return new Welcome(enabled, imageEnabled, channelId, joinMessage, leaveMessage); }
+        public Welcome withImageEnabled(boolean imageEnabled) { return new Welcome(enabled, imageEnabled, channelId, joinMessage, leaveMessage); }
+        public Welcome withChannelId(Long channelId) { return new Welcome(enabled, imageEnabled, channelId, joinMessage, leaveMessage); }
+        public Welcome withJoinMessage(String joinMessage) { return new Welcome(enabled, imageEnabled, channelId, joinMessage, leaveMessage); }
+        public Welcome withLeaveMessage(String leaveMessage) { return new Welcome(enabled, imageEnabled, channelId, joinMessage, leaveMessage); }
     }
     
-    public ConfigurationEntity setWelcomeEnabled(boolean welcomeEnabled) {
-        this.welcomeEnabled = welcomeEnabled;
-        return this;
+    /** These columns share no prefix, so they keep their full names here. */
+    public record Roles(Long joinRoleId, Long joinRoleBotId, Long roleVerifiedId) {
+        public Roles withJoinRoleId(Long joinRoleId) { return new Roles(joinRoleId, joinRoleBotId, roleVerifiedId); }
+        public Roles withJoinRoleBotId(Long joinRoleBotId) { return new Roles(joinRoleId, joinRoleBotId, roleVerifiedId); }
+        public Roles withRoleVerifiedId(Long roleVerifiedId) { return new Roles(joinRoleId, joinRoleBotId, roleVerifiedId); }
     }
     
-    public ConfigurationEntity setWelcomeImageEnabled(boolean welcomeImageEnabled) {
-        this.welcomeImageEnabled = welcomeImageEnabled;
-        return this;
+    public record Moderation(boolean enabled, boolean honeypotEnabled, Long honeypotChannelId) {
+        public Moderation withEnabled(boolean enabled) { return new Moderation(enabled, honeypotEnabled, honeypotChannelId); }
+        public Moderation withHoneypotEnabled(boolean honeypotEnabled) { return new Moderation(enabled, honeypotEnabled, honeypotChannelId); }
+        public Moderation withHoneypotChannelId(Long honeypotChannelId) { return new Moderation(enabled, honeypotEnabled, honeypotChannelId); }
     }
     
-    public ConfigurationEntity setWelcomeChannel(GuildMessageChannel welcomeChannel) {
-        if (welcomeChannel != null) this.welcomeChannelId = welcomeChannel.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setWelcomeChannelId(Long welcomeChannelId) {
-        if (welcomeChannelId != null) this.welcomeChannelId = welcomeChannelId;
-        return this;
-    }
-    
-    public ConfigurationEntity setWelcomeJoinMessage(String welcomeJoinMessage) {
-        if (welcomeJoinMessage != null) this.welcomeJoinMessage = welcomeJoinMessage;
-        return this;
-    }
-    
-    public ConfigurationEntity setWelcomeLeaveMessage(String welcomeLeaveMessage) {
-        if (welcomeLeaveMessage != null) this.welcomeLeaveMessage = welcomeLeaveMessage;
-        return this;
-    }
-    
-    public ConfigurationEntity setJoinRole(Role joinRole) {
-        if (joinRole != null) this.joinRoleId = joinRole.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setJoinRoleBotId(Long joinRoleBotId) {
-        if (joinRoleBotId != null) this.joinRoleBotId = joinRoleBotId;
-        return this;
-    }
-    
-    public ConfigurationEntity setJoinBotRole(Role joinBotRole) {
-        if (joinBotRole != null) this.joinRoleBotId = joinBotRole.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setJoinRoleId(Long joinRoleId) {
-        if (joinRoleId != null) this.joinRoleId = joinRoleId;
-        return this;
-    }
-    
-    public ConfigurationEntity setVerifiedRole(Role verifiedRole) {
-        if (verifiedRole != null) this.roleVerifiedId = verifiedRole.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setRoleVerifiedId(Long roleVerifiedId) {
-        if (roleVerifiedId != null) this.roleVerifiedId = roleVerifiedId;
-        return this;
-    }
-    
-    public ConfigurationEntity setMarkovEnabled(boolean markovEnabled) {
-        this.markovEnabled = markovEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setModerationEnabled(boolean moderationEnabled) {
-        this.moderationEnabled = moderationEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setModerationHoneypotEnabled(boolean moderationHoneypotEnabled) {
-        this.moderationHoneypotEnabled = moderationHoneypotEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setModerationHoneypotChannel(GuildMessageChannel moderationHoneypotChannel) {
-        if (moderationHoneypotChannel != null) this.moderationHoneypotChannelId = moderationHoneypotChannel.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setModerationHoneypotChannelId(Long moderationHoneypotChannelId) {
-        if (moderationHoneypotChannelId != null) this.moderationHoneypotChannelId = moderationHoneypotChannelId;
-        return this;
-    }
-    
-    public ConfigurationEntity setRules(String rules) {
-        if (rules != null) this.rules = rules;
-        return this;
-    }
-    
-    public ConfigurationEntity setAutoResponseEnabled(boolean autoResponseEnabled) {
-        this.autoResponseEnabled = autoResponseEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingEnabled(boolean countingEnabled) {
-        this.countingEnabled = countingEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingCommentsEnabled(boolean countingCommentsEnabled) {
-        this.countingCommentsEnabled = countingCommentsEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingPenaltyEnabled(boolean countingPenaltyEnabled) {
-        this.countingPenaltyEnabled = countingPenaltyEnabled;
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingChannel(GuildMessageChannel messageChannel) {
-        if (messageChannel != null) this.countingChannelId = messageChannel.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingChannelId(Long countingChannelId) {
-        if (countingChannelId != null) this.countingChannelId = countingChannelId;
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingSecondChannel(GuildMessageChannel messageChannel) {
-        if (messageChannel != null) this.countingSpecialChannelId = messageChannel.getIdLong();
-        return this;
-    }
-    
-    public ConfigurationEntity setCountingSpecialChannelId(Long countingSecondChannelId) {
-        if (countingSecondChannelId != null) this.countingSpecialChannelId = countingSecondChannelId;
-        return this;
-    }
-    
-    @Override
-    public String toString() {
-        StringBuilder sb = new StringBuilder("Configuration{");
-        Field[] fields = this.getClass().getDeclaredFields();
-        for (Field field : fields) {
-            try {
-                sb.append(field.getName()).append("=").append(field.get(this)).append(", ");
-            } catch (IllegalAccessException e) {
-                sb.append(field.getName()).append("=ACCESS_ERROR, ");
-            } catch (NullPointerException e) {
-                sb.append(field.getName()).append("=NULL, ");
-            }
-        }
-        if (fields.length > 0) sb.setLength(sb.length() - 2); // Remove last comma and space
-        sb.append("}");
-        return sb.toString();
+    public record Counting(boolean enabled, boolean commentsEnabled, boolean penaltyEnabled, Long channelId, Long specialChannelId) {
+        public Counting withEnabled(boolean enabled) { return new Counting(enabled, commentsEnabled, penaltyEnabled, channelId, specialChannelId); }
+        public Counting withCommentsEnabled(boolean commentsEnabled) { return new Counting(enabled, commentsEnabled, penaltyEnabled, channelId, specialChannelId); }
+        public Counting withPenaltyEnabled(boolean penaltyEnabled) { return new Counting(enabled, commentsEnabled, penaltyEnabled, channelId, specialChannelId); }
+        public Counting withChannelId(Long channelId) { return new Counting(enabled, commentsEnabled, penaltyEnabled, channelId, specialChannelId); }
+        public Counting withSpecialChannelId(Long specialChannelId) { return new Counting(enabled, commentsEnabled, penaltyEnabled, channelId, specialChannelId); }
     }
 }

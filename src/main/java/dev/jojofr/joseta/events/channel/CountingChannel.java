@@ -2,7 +2,6 @@ package dev.jojofr.joseta.events.channel;
 
 import dev.jojofr.joseta.JosetaBot;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.MessageDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.entities.MessageEntity;
 import dev.jojofr.joseta.database.helper.UserDatabase;
@@ -21,17 +20,17 @@ import java.util.regex.Pattern;
 public class CountingChannel {
     private static boolean autoCheck = true;
     
-    public static long lastNumber = -1;
-    public static long lastAuthorId = -1;
+    public static volatile long lastNumber = -1;
+    public static volatile long lastAuthorId = -1;
     private static long lastMessageId = -1;
     private static long lastTimestamp = -1;
     
-    public static long specialLastNumber = -1;
-    public static long specialLastAuthorId = -1;
+    public static volatile long specialLastNumber = -1;
+    public static volatile long specialLastAuthorId = -1;
     private static long specialLastMessageId = -1;
     private static long specialLastTimestamp = -1;
-    private static long lastSpecialModeChangeTimestamp = -1;
-    public static CountingMode specialCountingMode = null, lastSpecialCountingMode = null;
+    private static volatile long lastSpecialModeChangeTimestamp = -1;
+    public static volatile CountingMode specialCountingMode = null, lastSpecialCountingMode = null;
     
     public enum CountingMode { BINARY, OCTAL, HEXADECIMAL, BASE36, ROMAN, ALPHABETICAL;
         
@@ -65,8 +64,7 @@ public class CountingChannel {
         long curentNumber = special ? specialLastNumber : lastNumber;
         
         if (curentNumber == -1) { // Initialize the needed values on bot launch
-            MessageEntity previousMessage = Database.withExtension(MessageDao.class, dao ->
-                dao.getLastCountingMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong(), message.getIdLong()));
+            MessageEntity previousMessage = Database.messages().getLastCountingMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong(), message.getIdLong());
             
             // First message in the channel, so no previous message to check
             if (previousMessage == null) {
@@ -80,8 +78,7 @@ public class CountingChannel {
             }
             
             if (special) {
-                MessageEntity modeChangeMessage = Database.withExtension(MessageDao.class, dao ->
-                    dao.getLastCountingModeChangeMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong()));
+                MessageEntity modeChangeMessage = Database.messages().getLastCountingModeChangeMessage(message.getGuildIdLong(), message.getChannelIdLong(), JosetaBot.get().getSelfUser().getIdLong());
                 
                 // No previous mode, so new channel
                 if (modeChangeMessage == null) {
@@ -90,12 +87,12 @@ public class CountingChannel {
                     specialLastNumber = 1;
                     lastSpecialModeChangeTimestamp = System.currentTimeMillis();
                 } else {
-                    String content = modeChangeMessage.content;
+                    String content = modeChangeMessage.content();
                     
                     int firstAsterisk = content.indexOf("**") + 2;
                     String currentMode = content.substring(firstAsterisk, content.indexOf("**", firstAsterisk));
                     specialCountingMode = CountingMode.fromString(currentMode);
-                    lastSpecialModeChangeTimestamp = modeChangeMessage.createdAt.toEpochMilli();
+                    lastSpecialModeChangeTimestamp = modeChangeMessage.createdAt().toEpochMilli();
                     
                     if (!content.contains("initialisé")) {
                         int secondAsterisk = content.indexOf("**", firstAsterisk + 2) + 2;
@@ -105,14 +102,14 @@ public class CountingChannel {
                 }
             }
             
-            ConfigurationEntity config = BotCache.getConfiguration(message.getGuild().getIdLong());
-            String content = previousMessage.content.replace(" ", "");
+            ConfigurationEntity.Counting counting = BotCache.getConfiguration(message.getGuildIdLong()).counting();
+            String content = previousMessage.content().replace(" ", "");
             
-            long previousAuthorId = previousMessage.authorId;
-            long previousNumber = special ? parseSpecial(content, config.countingCommentsEnabled) : parseNumber(content, config.countingCommentsEnabled);
+            long previousAuthorId = previousMessage.authorId();
+            long previousNumber = special ? parseSpecial(content, counting.commentsEnabled()) : parseNumber(content, counting.commentsEnabled());
             if (previousNumber == -1) previousNumber = 0;
-            long previousTimestamp = previousMessage.createdAt.toEpochMilli();
-            long previousMessageId = previousMessage.id;
+            long previousTimestamp = previousMessage.createdAt().toEpochMilli();
+            long previousMessageId = previousMessage.id();
             
             if (special) {
                 if (specialCountingMode != null) specialLastNumber = previousNumber;
@@ -135,9 +132,9 @@ public class CountingChannel {
         
         if (!preCheck(channel, message, special)) return;
         
-        ConfigurationEntity config = BotCache.getConfiguration(message.getGuild().getIdLong());
+        ConfigurationEntity.Counting counting = BotCache.getConfiguration(message.getGuildIdLong()).counting();
         String content = message.getContentStripped().replace(" ", "");
-        long number = special ? parseSpecial(content, config.countingCommentsEnabled) : parseNumber(content, config.countingCommentsEnabled);
+        long number = special ? parseSpecial(content, counting.commentsEnabled()) : parseNumber(content, counting.commentsEnabled());
         
         long currentLastNumber = special ? specialLastNumber : lastNumber;
         long currentLastAuthorId = special ? specialLastAuthorId : lastAuthorId;
@@ -151,11 +148,10 @@ public class CountingChannel {
         
         // Rule - Cannot count twice in a row
         if (message.getAuthor().getIdLong() == currentLastAuthorId) {
-            if (special) UserDatabase.incrementCountingSpecialFail(message.getMember());
-            else UserDatabase.incrementCountingFail(message.getMember());
+            UserDatabase.incrementCountingFail(message.getMember(), special);
             
             // Check if user is new (< 7 days join) and has less than 5 messages in counting channel, if so, don't apply the penalty and just delete the message
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
                 message.reply(message.getAuthor().getAsMention() + " vous ne pouvez pas compter deux fois de suite !").queue(m -> m.delete().queueAfter(5, TimeUnit.SECONDS));
                 message.delete().queue();
             } else {
@@ -174,11 +170,10 @@ public class CountingChannel {
         
         // Rule - Cannot use non-numeric characters if comments are disabled & has to start with a number
         if (number == -1) {
-            if (special) UserDatabase.incrementCountingSpecialFail(message.getMember());
-            else UserDatabase.incrementCountingFail(message.getMember());
+            UserDatabase.incrementCountingFail(message.getMember(), special);
             
-            String hasToString = config.countingCommentsEnabled ? "commencer par" : "uniquement utiliser";
-            String type = switch (specialCountingMode) {
+            String hasToString = counting.commentsEnabled() ? "commencer par" : "uniquement utiliser";
+            String type = !special ? "" : switch (specialCountingMode) {
                 case BINARY -> "binaire";
                 case OCTAL -> "octal";
                 case HEXADECIMAL -> "hexadécimal";
@@ -187,8 +182,8 @@ public class CountingChannel {
                 case ALPHABETICAL -> "alphabétique";
             };
             
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
-                message.reply(message.getAuthor().getAsMention() + " vous devez " + hasToString + " des chiffres dans ce salon " + (special ? type : "") + "!").queue(
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+                message.reply(message.getAuthor().getAsMention() + " vous devez " + hasToString + " des chiffres dans ce salon " + type + "!").queue(
                     botMessage -> botMessage.delete().queueAfter(5, TimeUnit.SECONDS)
                 );
                 message.delete().queue();
@@ -197,17 +192,16 @@ public class CountingChannel {
                 else lastNumber = 0;
                 
                 message.addReaction(BotCache.CROSS_EMOJI).queue();
-                message.reply(message.getAuthor().getAsMention() + " a cassé la chaîne ! Il fallait " + hasToString + " des chiffres " + (special ? type : "") + ".\n\n-# Le comptage repart de 0" + (special ? ", en mode **" + specialCountingMode + "**." : ".")).queue();
+                message.reply(message.getAuthor().getAsMention() + " a cassé la chaîne ! Il fallait " + hasToString + " des chiffres " + type + ".\n\n-# Le comptage repart de 0" + (special ? ", en mode **" + specialCountingMode + "**." : ".")).queue();
             }
             return;
         }
         
         // Rule - Must increment the last number by 1
         if (number != currentLastNumber + 1) {
-            if (special) UserDatabase.incrementCountingSpecialFail(message.getMember());
-            else UserDatabase.incrementCountingFail(message.getMember());
+            UserDatabase.incrementCountingFail(message.getMember(), special);
             
-            if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
+            if (!counting.penaltyEnabled() || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
                 message.reply(message.getAuthor().getAsMention() + " vous devez augmenter le nombre précédent par 1.").queue(m -> m.delete().queueAfter(5, TimeUnit.SECONDS));
                 message.delete().queue();
             } else {
@@ -226,8 +220,8 @@ public class CountingChannel {
         );
         message.addReaction(BotCache.CHECK_EMOJI).queue();
         
+        UserDatabase.incrementCountingSuccess(message.getMember(), special);
         if (special) {
-            UserDatabase.incrementCountingSpecialSuccess(message.getMember());
 
             specialLastNumber = number;
             specialLastTimestamp = message.getTimeCreated().toInstant().toEpochMilli();
@@ -240,8 +234,6 @@ public class CountingChannel {
                 channel.sendMessage("Le mode de comptage spécial a changé ! Le nouveau mode est **"+ mode +"** (anciennement **"+ oldMode +"**).").queue();
             }
         } else {
-            UserDatabase.incrementCountingSuccess(message.getMember());
-            
             lastNumber += 1;
             lastTimestamp = message.getTimeCreated().toInstant().toEpochMilli();
             lastMessageId = message.getIdLong();

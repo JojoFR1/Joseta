@@ -3,7 +3,6 @@ package dev.jojofr.joseta.events;
 import dev.jojofr.joseta.annotations.EventModule;
 import dev.jojofr.joseta.annotations.types.EventHandler;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.MessageDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.helper.MessageDatabase;
 import dev.jojofr.joseta.events.channel.CountingChannel;
@@ -17,6 +16,7 @@ import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 @EventModule
@@ -39,9 +39,9 @@ public class MessageEvents {
         MessageDatabase.addNewMessage(event.getMessage());
         
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
-        if (config.autoResponseEnabled) handleAutoResponse(event);
+        if (config.autoResponseEnabled()) handleAutoResponse(event);
         
-        if (config.countingEnabled && !event.getAuthor().isBot()) handleCounting(event, config);
+        if (config.counting().enabled() && !event.getAuthor().isBot()) handleCounting(event, config.counting());
     }
     
     private void handleAutoResponse(MessageReceivedEvent event) {
@@ -53,14 +53,15 @@ public class MessageEvents {
             }
     }
     
-    private void handleCounting(MessageReceivedEvent event, ConfigurationEntity config) {
+    private void handleCounting(MessageReceivedEvent event, ConfigurationEntity.Counting counting) {
         Message message = event.getMessage();
         if ((message.getType() != MessageType.DEFAULT && message.getType() != MessageType.INLINE_REPLY) || message.getPoll() != null) return;
         
         MessageChannelUnion channel = event.getChannel();
-        if (channel.getIdLong() != config.countingChannelId && channel.getIdLong() != config.countingSpecialChannelId) return;
+        boolean special = Objects.equals(channel.getIdLong(), counting.specialChannelId());
+        if (!special && !Objects.equals(channel.getIdLong(), counting.channelId())) return;
         
-        CountingChannel.check(channel, message, channel.getIdLong() == config.countingSpecialChannelId);
+        CountingChannel.check(channel, message, special);
     }
     
     @EventHandler
@@ -70,17 +71,17 @@ public class MessageEvents {
     
     @EventHandler
     public void onMessageDelete(MessageDeleteEvent event) {
-        MessageDatabase.deleteMessage(event.getMessageIdLong());
+        MessageDatabase.deleteMessages(event.getMessageIdLong());
     }
     
     @EventHandler
     public void onMessageBulkDelete(MessageBulkDeleteEvent event) {
-        for (String messageId : event.getMessageIds())
-            MessageDatabase.deleteMessage(Long.parseLong(messageId));
+        MessageDatabase.deleteMessages(event.getMessageIds().stream().mapToLong(Long::parseLong).toArray());
     }
     
     @EventHandler
     public void onChannelDelete(ChannelDeleteEvent event) {
-        Database.useExtension(MessageDao.class, dao -> dao.deleteByChannelId(event.getChannel().getIdLong()));
+        long channelId = event.getChannel().getIdLong();
+        Database.queueMessageWrite("delete the messages of a channel", () -> Database.messages().deleteByChannelId(channelId));
     }
 }

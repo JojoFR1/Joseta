@@ -4,10 +4,6 @@ import dev.jojofr.joseta.annotations.EventModule;
 import dev.jojofr.joseta.annotations.types.EventHandler;
 import dev.jojofr.joseta.annotations.types.EventPriority;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.ConfigurationDao;
-import dev.jojofr.joseta.database.daos.GuildDao;
-import dev.jojofr.joseta.database.daos.MessageDao;
-import dev.jojofr.joseta.database.daos.ReminderDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.entities.GuildEntity;
 import dev.jojofr.joseta.database.helper.MessageDatabase;
@@ -25,12 +21,12 @@ public class SetupEvents {
     public void onGuildReady(GuildReadyEvent event) {
         Log.info("Connected to guild: {} (ID: {})", event.getGuild().getName(), event.getGuild().getIdLong());
         
-        GuildEntity guildEntity = Database.withExtension(GuildDao.class, dao -> dao.getById(event.getGuild().getIdLong()));
+        GuildEntity guildEntity = Database.guilds().getById(event.getGuild().getIdLong());
         if (guildEntity == null) {
             Log.info("New guild detected. Creating database entries for guild: {} (ID: {})", event.getGuild().getName(), event.getGuild().getIdLong());
             
-            Database.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(event.getGuild())));
-            Database.useExtension(ConfigurationDao.class, dao -> dao.upsert(new ConfigurationEntity(event.getGuild().getIdLong())));
+            Database.guilds().upsert(GuildEntity.create(event.getGuild()));
+            Database.configurations().upsert(ConfigurationEntity.create(event.getGuild().getIdLong()));
             MessageDatabase.populateGuildMessages(event.getGuild()).exceptionally(throwable -> {
                 Log.err("Failed to populate new guild: {} (ID: {})", throwable, event.getGuild().getName(), event.getGuild().getIdLong());
                 return null;
@@ -50,16 +46,18 @@ public class SetupEvents {
         long guildId = event.getGuild().getIdLong();
         Log.info("Left guild: {} (ID: {})", event.getGuild().getName(), guildId);
         
-        Database.useExtension(GuildDao.class, dao -> dao.delete(guildId));
+        Database.guilds().delete(guildId);
         BotCache.removeGuildConfiguration(guildId);
     }
     
     @EventHandler
     public void onGuildMemberRemove(GuildMemberRemoveEvent event) {
-        Database.useHandle(handle -> {
-            handle.attach(MessageDao.class).clearMarkovContent(event.getUser().getIdLong(), event.getGuild().getIdLong());
-            handle.attach(ReminderDao.class).deleteByUserId(event.getUser().getIdLong(), event.getGuild().getIdLong());
-        });
+        long userId = event.getUser().getIdLong();
+        long guildId = event.getGuild().getIdLong();
+        Database.queueMessageWrite("clean the data of  a member who left", () -> Database.useTransaction(() -> {
+            Database.messages().clearMarkovContent(userId, guildId);
+            Database.reminders().deleteByUserId(userId, guildId);
+        }));
     }
     
     @EventHandler

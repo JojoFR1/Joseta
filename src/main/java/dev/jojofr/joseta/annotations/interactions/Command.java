@@ -5,13 +5,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Represents a command interaction with its associated class, method, name and parameters.
+ * Represents a command interaction with its associated module instance, method, name and parameters.
  */
 public class Command extends Interaction {
     private final List<Parameter> parameters = new ArrayList<>();
 
-    public Command(Class<?> clazz, Method method, String name, boolean guildOnly) {
-        super(clazz, method, name, guildOnly);
+    public Command(Object module, Method method, String name, boolean guildOnly) throws IllegalAccessException {
+        super(module, method, name, guildOnly);
         this.handle = this.handle.asSpreader(Object[].class, method.getParameterCount());
     }
 

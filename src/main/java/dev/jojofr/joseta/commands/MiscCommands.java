@@ -31,7 +31,7 @@ public class MiscCommands {
     @SlashCommandInteraction(name = "markov", description = "Génère un message aléatoire à partir des messages du serveur.")
     public void markov(SlashCommandInteractionEvent event) {
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
-        if (!config.markovEnabled) {
+        if (!config.markovEnabled()) {
             event.reply("La génération de messages Markov est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }

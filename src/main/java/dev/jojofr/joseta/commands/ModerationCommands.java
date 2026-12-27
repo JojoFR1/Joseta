@@ -5,8 +5,6 @@ import dev.jojofr.joseta.annotations.types.Option;
 import dev.jojofr.joseta.annotations.types.interaction.Interaction;
 import dev.jojofr.joseta.annotations.types.interaction.SlashCommandInteraction;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.SanctionDao;
-import dev.jojofr.joseta.database.daos.UserDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.database.entities.UserEntity;
@@ -24,10 +22,11 @@ import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.exceptions.ErrorHandler;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 
 import java.awt.*;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,7 +37,8 @@ import java.util.concurrent.TimeUnit;
 public class ModerationCommands {
     private static final int SANCTION_PER_PAGE = 5;
     public static final Map<Long, ModlogMessage> modlogMessages = new ConcurrentHashMap<>();
-    public static final Map<String, Long> pendingSanctions = new HashMap<>();
+    public record PendingSanction(long moderatorId, long durationSeconds) {}
+    public static final Map<String, PendingSanction> pendingSanctions = new ConcurrentHashMap<>();
     
     @SlashCommandInteraction(name = "modlog", description = "Obtient l'historique de modérations d'un membre.", permissions = Permission.MODERATE_MEMBERS)
     public void modlog(SlashCommandInteractionEvent event,
@@ -47,14 +47,14 @@ public class ModerationCommands {
         if (user == null) user = event.getUser();
         
         long userId = user.getIdLong();
-        UserEntity userDb = Database.withExtension(UserDao.class, dao -> dao.getById(userId, event.getGuild().getIdLong()));
-        if (userDb == null || userDb.sanctionCount == 0) {
+        UserEntity userDb = Database.users().getById(userId, event.getGuild().getIdLong());
+        if (userDb == null || userDb.sanctionCount() == 0) {
             event.reply("Aucun historique de modération trouvé pour " + user.getEffectiveName() + ".").setEphemeral(true).queue();
             return;
         }
 
         // Integer division always floors the result, so we add 1 if there's a remainder to ceil the value
-        int lastPage = userDb.sanctionCount / SANCTION_PER_PAGE + (userDb.sanctionCount % SANCTION_PER_PAGE == 0 ? 0 : 1);
+        int lastPage = userDb.sanctionCount() / SANCTION_PER_PAGE + (userDb.sanctionCount() % SANCTION_PER_PAGE == 0 ? 0 : 1);
 
         // The user SHOULD have at least one sanction, but just in case
         MessageEmbed embed = generateEmbed(event.getGuild(), user, 1, lastPage);
@@ -72,8 +72,8 @@ public class ModerationCommands {
     
     private MessageEmbed generateEmbed(Guild guild, User user, int currentPage, int lastPage) {
         // Sort from newest to oldest
-        List<SanctionEntity> sanctions = Database.withExtension(SanctionDao.class, dao ->
-            dao.getByUserId(guild.getIdLong(), user.getIdLong(), (currentPage - 1) * SANCTION_PER_PAGE, SANCTION_PER_PAGE));
+        List<SanctionEntity> sanctions = Database.sanctions().getByUserId(
+            guild.getIdLong(), user.getIdLong(), (currentPage - 1) * SANCTION_PER_PAGE, SANCTION_PER_PAGE);
         
         if (sanctions.isEmpty()) return null;
         
@@ -85,18 +85,18 @@ public class ModerationCommands {
         
         StringBuilder description = new StringBuilder();
         for (SanctionEntity sanction : sanctions) {
-            description.append("### ").append(sanction.type).append(" - #").append(sanction.getSanctionId());
-            if (sanction.isExpired) description.append(" (Expirée)");
+            description.append("### ").append(sanction.type()).append(" - #").append(sanction.getSanctionId());
+            if (sanction.isExpired()) description.append(" (Expirée)");
             
             description.append("\n>    - Modérateur: ");
             
-            if (sanction.moderatorId == 0) description.append("Inconnu.");
-            else description.append("<@").append(sanction.moderatorId).append("> (`").append(sanction.moderatorId).append("`)");
+            if (sanction.moderatorId() == 0) description.append("Inconnu.");
+            else description.append("<@").append(sanction.moderatorId()).append("> (`").append(sanction.moderatorId()).append("`)");
             
-            description.append("\n>    - Raison: ").append(sanction.reason.replace("\n", "\n>      "))
-                .append("\n>    - Date: ").append(DiscordTimestamp.from(sanction.createdAt).longFull());
+            description.append("\n>    - Raison: ").append(sanction.reason().replace("\n", "\n>      "))
+                .append("\n>    - Date: ").append(DiscordTimestamp.from(sanction.createdAt()).longFull());
             
-            if (sanction.type != SanctionEntity.SanctionType.KICK && sanction.expiresAt != null && !sanction.isPermanent) description.append("\n>    - Expire: ").append(DiscordTimestamp.from(sanction.expiresAt).longFull());
+            if (sanction.type() != SanctionEntity.SanctionType.KICK && sanction.expiresAt() != null && !sanction.isPermanent()) description.append("\n>    - Expire: ").append(DiscordTimestamp.from(sanction.expiresAt()).longFull());
             description.append("\n");
         }
         
@@ -137,7 +137,7 @@ public class ModerationCommands {
     }
     
     
-    public static Map<MessageChannelUnion, Integer> pendingClear = new HashMap<>();
+    public static final Map<Long, Integer> pendingClear = new ConcurrentHashMap<>();
     
     @SlashCommandInteraction(name = "clear", description = "Supprime un nombre de messages dans le salon actuel.", permissions = Permission.MESSAGE_MANAGE)
     public void clear(SlashCommandInteractionEvent event,
@@ -145,7 +145,7 @@ public class ModerationCommands {
     {
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
         
-        if (!config.moderationEnabled) {
+        if (!config.moderation().enabled()) {
             event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }
@@ -155,10 +155,10 @@ public class ModerationCommands {
             event.reply("Vous allez supprimer " + amount + " messages. Êtes-vous sûr ?").setComponents(
                 ActionRow.of(Button.success("moderation:clear:confirm", "Confirmer"))
             ).setEphemeral(true).queue(
-                hook -> hook.deleteOriginal().queueAfter(10, TimeUnit.SECONDS, v -> pendingClear.remove(channel))
+                hook -> hook.deleteOriginal().queueAfter(10, TimeUnit.SECONDS, v -> pendingClear.remove(channel.getIdLong()))
             );
             
-            pendingClear.put(channel, amount);
+            pendingClear.put(channel.getIdLong(), amount);
         } else {
             try {
                 List<Message> messages = channel.getIterableHistory().takeAsync(amount).get();
@@ -180,19 +180,17 @@ public class ModerationCommands {
     
     @Interaction(id = "moderation:clear:confirm")
     public void clearConfirm(ButtonInteractionEvent event) {
-        if (pendingClear.isEmpty()) return;
-        if (!pendingClear.containsKey(event.getChannel())) {
+        MessageChannelUnion channel = event.getChannel();
+        Integer amount = pendingClear.remove(channel.getIdLong());
+        if (amount == null) {
             event.reply("Aucune action en attente pour ce salon.").setEphemeral(true).queue();
             return;
         }
         
-        MessageChannelUnion channel = event.getChannel();
-        int amount = pendingClear.get(channel);
         try {
             List<Message> messages = channel.getIterableHistory().takeAsync(amount).get();
             if (messages.isEmpty()) {
                 event.reply("Aucun message à supprimer.").setEphemeral(true).queue();
-                pendingClear.remove(channel);
                 return;
             }
             
@@ -200,7 +198,6 @@ public class ModerationCommands {
             event.reply(amount + " messages ont été supprimés.").setEphemeral(true).queue(
                 hook -> hook.deleteOriginal().queueAfter(5, TimeUnit.SECONDS)
             );
-            pendingClear.remove(channel);
         } catch (InterruptedException | ExecutionException e) {
             event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
             Log.err("Error while executing a command ('clear').", e);
@@ -263,8 +260,8 @@ public class ModerationCommands {
         if (reason == null || reason.isEmpty()) reasonFinal = "Aucun motif fourni.";
         else reasonFinal = reason;
         
-        pendingSanctions.put(member.getIdLong() + ":timeout", event.getUser().getIdLong());
-        member.timeoutFor(TimeUtils.parseTime(time), TimeUnit.SECONDS).reason(reasonFinal).queue(
+        pendingSanctions.put(member.getIdLong() + ":timeout", new PendingSanction(event.getUser().getIdLong(), timeSeconds));
+        member.timeoutFor(timeSeconds, TimeUnit.SECONDS).reason(reasonFinal).queue(
             s -> event.reply("Le membre a bien été mis en timeout.").setEphemeral(true).queue(),
             f -> {
                 event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
@@ -285,8 +282,7 @@ public class ModerationCommands {
                 event.reply("Le membre a bien été retiré du timeout.").setEphemeral(true).queue();
 
                 // A member can't have 2 timeout active at the same time.
-                Database.useExtension(SanctionDao.class, dao ->
-                    dao.setLatestUserSanctionByTypeAsExpired(event.getGuild().getIdLong(), member.getIdLong(), SanctionEntity.SanctionType.TIMEOUT));
+                Database.sanctions().setLatestUserSanctionByTypeAsExpired(event.getGuild().getIdLong(), member.getIdLong(), SanctionEntity.SanctionType.TIMEOUT);
             },
             f -> {
                 event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
@@ -336,14 +332,21 @@ public class ModerationCommands {
     {
         if (!check(event, member)) return;
         
+        long timeSeconds = -1; // Default permanent
+        if (time != null && !time.isEmpty()) timeSeconds = TimeUtils.parseTime(time);
+        if (timeSeconds == 0) {
+            event.reply("La durée du bannissement est invalide.").setEphemeral(true).queue();
+            return;
+        }
+        
         int clearTimeSeconds = 3600; // Default 1 hour
-        if (clearTime != null && !clearTime.isEmpty()) clearTimeSeconds = (int) TimeUtils.parseTime(clearTime);
+        if (clearTime != null && !clearTime.isEmpty()) clearTimeSeconds = Math.clamp(TimeUtils.parseTime(clearTime), 0, (int) TimeUnit.DAYS.toSeconds(7));
         
         String reasonFinal;
         if (reason == null || reason.isEmpty()) reasonFinal = "Aucun motif fourni.";
         else reasonFinal = reason;
         
-        pendingSanctions.put(member.getIdLong() + ":ban", event.getUser().getIdLong());
+        pendingSanctions.put(member.getIdLong() + ":ban", new PendingSanction(event.getUser().getIdLong(), timeSeconds));
         member.ban(clearTimeSeconds, TimeUnit.SECONDS).reason(reasonFinal).queue(
             s -> event.reply("Le membre a bien été banni.").setEphemeral(true).queue(),
             f -> {
@@ -358,27 +361,24 @@ public class ModerationCommands {
     public void unban(SlashCommandInteractionEvent event,
                       @Option(description = "L'identifiant du membre à débannir.", required = true, autoComplete = true) String userId)
     {
-        if (!check(event, null)) return;
-        
-        long userIdLong;
-        try {
-            userIdLong = Long.parseLong(userId);
-        } catch (NumberFormatException e) {
-            event.reply("L'identifiant utilisateur fourni est invalide.").setEphemeral(true).queue();
+        if (!BotCache.getConfiguration(event.getGuild().getIdLong()).moderation().enabled()) {
+            event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }
         
-        if (event.getGuild().retrieveBanList().stream().noneMatch(b -> b.getUser().getIdLong() == userIdLong)) {
-            event.reply("Cette utilisateur n'est pas banni.").setEphemeral(true).queue();
+        long userIdLong;
+        try { userIdLong = Long.parseLong(userId); }
+        catch (NumberFormatException e) {
+            event.reply("L'identifiant utilisateur fourni est invalide.").setEphemeral(true).queue();
             return;
         }
         
         event.getGuild().unban(UserSnowflake.fromId(userIdLong)).queue(
             s -> event.reply("Le membre a bien été débanni.").setEphemeral(true).queue(),
-            f -> {
+            new ErrorHandler(f -> {
                 event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
                 Log.err("Error while executing a command ('unban').", f);
-            }
+            }).handle(ErrorResponse.UNKNOWN_BAN, f -> event.reply("Cet utilisateur n'est pas banni.").setEphemeral(true).queue())
         );
     }
     
@@ -386,7 +386,7 @@ public class ModerationCommands {
         ConfigurationEntity config = BotCache.getConfiguration(event.getGuild().getIdLong());
         Member executor = event.getMember();
         
-        if (!config.moderationEnabled) {
+        if (!config.moderation().enabled()) {
             event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return false;
         }

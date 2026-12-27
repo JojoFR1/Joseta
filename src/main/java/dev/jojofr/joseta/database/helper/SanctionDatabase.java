@@ -1,8 +1,6 @@
 package dev.jojofr.joseta.database.helper;
 
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.GuildDao;
-import dev.jojofr.joseta.database.daos.SanctionDao;
 import dev.jojofr.joseta.database.daos.UserDao;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.database.entities.UserEntity;
@@ -13,15 +11,13 @@ public class SanctionDatabase {
 
     public static void addSanction(SanctionEntity.SanctionType sanctionType, Member member, long moderatorId, String reason, long expiryTime) { addSanction(sanctionType, member.getUser(), moderatorId, member.getGuild().getIdLong(), reason, expiryTime); }
     public static void addSanction(SanctionEntity.SanctionType sanctionType, User user, long moderatorId, long guildId, String reason, long expiryTime) {
-        Database.useHandle(handle -> {
-            int sanctionNumber = handle.attach(GuildDao.class).nextSanctionNumber(guildId);
+        Database.useTransaction(() -> {
+            int sanctionNumber = Database.guilds().nextSanctionNumber(guildId);
             
-            // need to create the user if it doesn't exist yet
-            UserDao userDao = handle.attach(UserDao.class);
-            if (userDao.getById(user.getIdLong(), guildId) == null) userDao.upsert(new UserEntity(user, guildId));
+            Database.users().increment(UserEntity.create(user, guildId), UserDao.Counter.SANCTION_COUNT, 1);
             
-            handle.attach(SanctionDao.class).upsert(
-                new SanctionEntity(
+            Database.sanctions().upsert(
+                SanctionEntity.create(
                     guildId,
                     sanctionNumber,
                     sanctionType,
@@ -31,8 +27,6 @@ public class SanctionDatabase {
                     expiryTime
                 )
             );
-            
-            userDao.incrementSanctionCount(user.getIdLong(), guildId);
         });
     }
 }

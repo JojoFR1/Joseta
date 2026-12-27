@@ -7,19 +7,12 @@ import net.dv8tion.jda.api.entities.Member;
 
 public class UserDatabase {
     
-    public static void addTimeVoice(Member member, long timeSpent) {
-        Database.useExtensionAsync(UserDao.class, dao -> dao.addTimeVoice((new UserEntity(member).setTimeVoice(timeSpent))));
-    }
-    public static void incrementCountingSuccess(Member member) {
-        Database.useExtensionAsync(UserDao.class, dao -> dao.incrementCountingSuccess(new UserEntity(member)));
-    }
-    public static void incrementCountingFail(Member member) {
-        Database.useExtensionAsync(UserDao.class, dao -> dao.incrementCountingFail(new UserEntity(member)));
-    }
-    public static void incrementCountingSpecialSuccess(Member member) {
-        Database.useExtensionAsync(UserDao.class, dao -> dao.incrementCountingSpecialSuccess(new UserEntity(member)));
-    }
-    public static void incrementCountingSpecialFail(Member member) {
-        Database.useExtensionAsync(UserDao.class, dao -> dao.incrementCountingSpecialFail(new UserEntity(member)));
+    public static void addTimeVoice(Member member, long timeSpent) { increment(member, UserDao.Counter.TIME_VOICE, timeSpent); }
+    public static void incrementCountingSuccess(Member member, boolean special) { increment(member, special ? UserDao.Counter.COUNTING_SPECIAL_SUCCESS : UserDao.Counter.COUNTING_SUCCESS, 1); }
+    public static void incrementCountingFail(Member member, boolean special) { increment(member, special ? UserDao.Counter.COUNTING_SPECIAL_FAIL : UserDao.Counter.COUNTING_FAIL, 1); }
+    
+    private static void increment(Member member, UserDao.Counter counter, long amount) {
+        UserEntity user = UserEntity.create(member);
+        Database.runAsync("increment " + counter, () -> Database.users().increment(user, counter, amount));
     }
 }

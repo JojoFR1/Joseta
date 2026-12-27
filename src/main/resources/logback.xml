@@ -19,7 +19,6 @@
         </encoder>
     </appender>
 
-    <logger name="org.hibernate" level="info" />
     <logger name="com.zaxxer.hikari" level="info" />
         
     <root level="info">
