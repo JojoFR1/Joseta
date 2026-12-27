@@ -62,26 +62,14 @@ public class BotCache {
     }
     
     public static GuildStatsCache getGuildStatsCache(long guildId) {
-        return guildStatsCaches.computeIfAbsent(guildId, id -> {
-            long[] excludedChannels = getStatsExcludedChannelIds(id);
-            
-            return new GuildStatsCache(
-                id,
-                Database.messages().getGuildMessageCountExcludingChannels(id, excludedChannels),
-                Database.users().getTotalTimeVoice(id),
-                Database.messages().getMessageLeaderboard(id, 50, 0, excludedChannels),
-                Database.users().getVoiceLeaderboard(id, 50, 0),
-                Database.users().getCountingLeaderboard(id, 50, 0),
-                Database.users().getCountingSpecialLeaderboard(id, 50, 0)
-            );
-        });
+        return guildStatsCaches.computeIfAbsent(guildId, id -> GuildStatsCache.create(id, getStatsExcludedChannelIds(id)));
     }
     
     public static void checkExpiredStatsCache(int expirationSeconds) {
         Instant expiration = Instant.now().minusSeconds(expirationSeconds);
         
         guildStatsCaches.entrySet().removeIf(entry ->
-            entry.getValue() == null || entry.getValue().timestamp.isBefore(expiration)
+            entry.getValue() == null || entry.getValue().timestamp().isBefore(expiration)
         );
     }
 }

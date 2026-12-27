@@ -9,6 +9,7 @@ import dev.jojofr.joseta.entities.GuildUserKey;
 import dev.jojofr.joseta.entities.messages.StatsMessage;
 import dev.jojofr.joseta.utils.BotCache;
 import dev.jojofr.joseta.utils.DiscordTimestamp;
+import dev.jojofr.joseta.utils.Log;
 import dev.jojofr.joseta.utils.TimeUtils;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
@@ -59,6 +60,7 @@ public class StatsCommand {
                     Container statsContainer = createUserStatsContainer(statsMessage, event.getMember(), event.getGuild().getName());
                     hook.editOriginalComponents(statsContainer).useComponentsV2().queue();
                 }).exceptionally(e -> {
+                    Log.err("Failed to create stats message for user: {} (ID: {}) in guild: {} (ID: {})", e, event.getUser().getName(), event.getUser().getIdLong(), event.getGuild().getName(), event.getGuild().getIdLong());
                     hook.editOriginal("Une erreur est survenue lors de la récupération des statistiques. Veuillez réessayer plus tard.").queue();
                     return null;
                 })
@@ -280,7 +282,7 @@ public class StatsCommand {
             ),
             Separator.createDivider(Separator.Spacing.SMALL),
             
-            TextDisplay.of(countingContent.toString()),
+            TextDisplay.of(countingContent.isEmpty() ? "### 🔢 Comptage\nAucune statistique de comptage disponible." : countingContent.toString()),
             Separator.createDivider(Separator.Spacing.LARGE),
             
             createNavigationRow(statsMessage)
@@ -302,22 +304,23 @@ public class StatsCommand {
         leaderboardContent.append("### 🏆 Classement des ").append(leaderboardType).append('\n');
         if (statsMessage.leaderboardType == 'v') leaderboardContent.append("-# Le temps de vocal est traqué uniquement depuis le 28 Juillet 2026\n");
         
-        StringSelectMenu typeSelect = StringSelectMenu.create("stats:leaderboard:type:" + statsMessage.userId)
+        StringSelectMenu.Builder typeSelect = StringSelectMenu.create("stats:leaderboard:type:" + statsMessage.userId)
             .addOption("Classement messages", "m", "Classement des messages")
             .addOption("Classement temps vocal", "v", "Classement du temps de vocal")
-            .addOption("Classement comptage", "c", "Classement du comptage")
-            .addOption("Classement comptage spécial", "s", "Classement du comptage spécial")
             .setPlaceholder("Sélectionnez le type de classement")
-            .setDefaultValues(String.valueOf(statsMessage.leaderboardType))
-            .build();
+            .setDefaultValues(String.valueOf(statsMessage.leaderboardType));
+        if (statsMessage.config.counting().channelId() != null)
+            typeSelect.addOption("Classement comptage", "c", "Classement du comptage");
+        if (statsMessage.config.counting().specialChannelId() != null)
+            typeSelect.addOption("Classement comptage spécial", "s", "Classement du comptage spécial");
         
         int startIndex = statsMessage.currentPage * 10;
         int endIndex = startIndex + 10;
         List<LeaderboardEntry> pageEntry = switch (statsMessage.leaderboardType) {
-            case 'm' -> guildStatsCache.getMessageLeaderboard(startIndex, endIndex);
-            case 'v' -> guildStatsCache.getVoiceLeaderboard(startIndex, endIndex);
-            case 'c' -> guildStatsCache.getCountingLeaderboard(startIndex, endIndex);
-            case 's' -> guildStatsCache.getCountingSpecialLeaderboard(startIndex, endIndex);
+            case 'm' -> guildStatsCache.messages().get(startIndex, endIndex);
+            case 'v' -> guildStatsCache.voice().get(startIndex, endIndex);
+            case 'c' -> guildStatsCache.counting().get(startIndex, endIndex);
+            case 's' -> guildStatsCache.countingSpecial().get(startIndex, endIndex);
             default -> List.of();
         };
         for (int i = 0; i < pageEntry.size(); i++) {
@@ -337,7 +340,7 @@ public class StatsCommand {
                     """
                     ## Statistiques globales
                     -# Statistiques sur **%s** (Prochaine mise à jour %s)
-                    """, guild.getName(), DiscordTimestamp.from(guildStatsCache.timestamp.plusSeconds(12 * 60 * 60)).relative()
+                    """, guild.getName(), DiscordTimestamp.from(guildStatsCache.timestamp().plusSeconds(12 * 60 * 60)).relative()
                 )
             ),
             Separator.createDivider(Separator.Spacing.SMALL),
@@ -349,7 +352,7 @@ public class StatsCommand {
                 **%,d** messages
                 **%s** en vocal
                 """,
-                guildStatsCache.totalMessages, TimeUtils.formatTime(guildStatsCache.totalVoiceTime / 1000)
+                guildStatsCache.totalMessages(), TimeUtils.formatTime(guildStatsCache.totalVoiceTime() / 1000)
             ),
             Separator.createDivider(Separator.Spacing.SMALL),
             
@@ -361,7 +364,7 @@ public class StatsCommand {
                 Button.secondary("stats:leaderboard:nav:next:" + statsMessage.userId, "▶️").withDisabled(statsMessage.currentPage >= statsMessage.getLastPage()),
                 Button.secondary("stats:leaderboard:nav:last:" + statsMessage.userId, "⏩").withDisabled(statsMessage.currentPage == statsMessage.getLastPage())
             ),
-            ActionRow.of(typeSelect),
+            ActionRow.of(typeSelect.build()),
             Separator.createDivider(Separator.Spacing.LARGE),
             
             createNavigationRow(statsMessage)
