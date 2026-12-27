@@ -178,7 +178,7 @@ public class CountingChannel {
             else UserDatabase.incrementCountingFail(message.getMember());
             
             String hasToString = config.countingCommentsEnabled ? "commencer par" : "uniquement utiliser";
-            String type = switch (specialCountingMode) {
+            String type = !special ? "" : switch (specialCountingMode) {
                 case BINARY -> "binaire";
                 case OCTAL -> "octal";
                 case HEXADECIMAL -> "hexadécimal";
@@ -188,7 +188,7 @@ public class CountingChannel {
             };
             
             if (!config.countingPenaltyEnabled || message.getMember().getTimeJoined().isAfter(OffsetDateTime.now().minusDays(7))) {
-                message.reply(message.getAuthor().getAsMention() + " vous devez " + hasToString + " des chiffres dans ce salon " + (special ? type : "") + "!").queue(
+                message.reply(message.getAuthor().getAsMention() + " vous devez " + hasToString + " des chiffres dans ce salon " + type + "!").queue(
                     botMessage -> botMessage.delete().queueAfter(5, TimeUnit.SECONDS)
                 );
                 message.delete().queue();
@@ -197,7 +197,7 @@ public class CountingChannel {
                 else lastNumber = 0;
                 
                 message.addReaction(BotCache.CROSS_EMOJI).queue();
-                message.reply(message.getAuthor().getAsMention() + " a cassé la chaîne ! Il fallait " + hasToString + " des chiffres " + (special ? type : "") + ".\n\n-# Le comptage repart de 0" + (special ? ", en mode **" + specialCountingMode + "**." : ".")).queue();
+                message.reply(message.getAuthor().getAsMention() + " a cassé la chaîne ! Il fallait " + hasToString + " des chiffres " + type + ".\n\n-# Le comptage repart de 0" + (special ? ", en mode **" + specialCountingMode + "**." : ".")).queue();
             }
             return;
         }

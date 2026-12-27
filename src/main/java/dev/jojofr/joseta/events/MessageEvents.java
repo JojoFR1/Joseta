@@ -17,6 +17,7 @@ import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageReceivedEvent;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 @EventModule
@@ -58,9 +59,10 @@ public class MessageEvents {
         if ((message.getType() != MessageType.DEFAULT && message.getType() != MessageType.INLINE_REPLY) || message.getPoll() != null) return;
         
         MessageChannelUnion channel = event.getChannel();
-        if (channel.getIdLong() != config.countingChannelId && channel.getIdLong() != config.countingSpecialChannelId) return;
+        boolean special = Objects.equals(channel.getIdLong(), config.countingSpecialChannelId);
+        if (!special && !Objects.equals(channel.getIdLong(), config.countingChannelId)) return;
         
-        CountingChannel.check(channel, message, channel.getIdLong() == config.countingSpecialChannelId);
+        CountingChannel.check(channel, message, special);
     }
     
     @EventHandler
