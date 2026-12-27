@@ -21,17 +21,17 @@ import java.util.regex.Pattern;
 public class CountingChannel {
     private static boolean autoCheck = true;
     
-    public static long lastNumber = -1;
-    public static long lastAuthorId = -1;
+    public static volatile long lastNumber = -1;
+    public static volatile long lastAuthorId = -1;
     private static long lastMessageId = -1;
     private static long lastTimestamp = -1;
     
-    public static long specialLastNumber = -1;
-    public static long specialLastAuthorId = -1;
+    public static volatile long specialLastNumber = -1;
+    public static volatile long specialLastAuthorId = -1;
     private static long specialLastMessageId = -1;
     private static long specialLastTimestamp = -1;
-    private static long lastSpecialModeChangeTimestamp = -1;
-    public static CountingMode specialCountingMode = null, lastSpecialCountingMode = null;
+    private static volatile long lastSpecialModeChangeTimestamp = -1;
+    public static volatile CountingMode specialCountingMode = null, lastSpecialCountingMode = null;
     
     public enum CountingMode { BINARY, OCTAL, HEXADECIMAL, BASE36, ROMAN, ALPHABETICAL;
         

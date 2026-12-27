@@ -16,6 +16,7 @@ import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.interaction.GenericInteractionCreateEvent;
 import net.dv8tion.jda.api.events.interaction.command.GenericContextInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.GenericComponentInteractionCreateEvent;
 import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.hooks.ListenerAdapter;
 import net.dv8tion.jda.api.interactions.ICustomIdInteraction;
@@ -29,6 +30,8 @@ import net.dv8tion.jda.api.interactions.commands.build.*;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
@@ -260,9 +263,18 @@ public class InteractionProcessor {
     }
 
     private static class InteractionListener extends ListenerAdapter {
+        private static final ExecutorService executor = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("Interaction-",  0).factory());
         
         @Override
-        public void onSlashCommandInteraction(SlashCommandInteractionEvent event) {
+        public void onGenericInteractionCreate(GenericInteractionCreateEvent event) {
+            executor.execute(() -> {
+                if (event instanceof SlashCommandInteractionEvent slashEvent) handleSlashCommand(slashEvent);
+                else if (event instanceof GenericContextInteractionEvent<?> contextEvent) handleContextCommand(contextEvent);
+                else handleComponent(event);
+            });
+        }
+        
+        private void handleSlashCommand(SlashCommandInteractionEvent event) {
             long startTime = System.nanoTime();
             String commandName = event.getName();
             String subcommandGroup = event.getSubcommandGroup();
@@ -324,14 +336,14 @@ public class InteractionProcessor {
                 event.reply("Je n'ai pas les permissions requises (" + e.getPermission().getName() + ") pour exécuter `" + event.getName() + "`.").setEphemeral(true).queue();
             } catch (Throwable e) {
                 Log.err("An error occurred during command execution ({}):", e, command.getName());
+                replyError(event);
             }
             
             long endTime = System.nanoTime();
             Log.debug("Command {} processed in {} ms", event.getName(), (endTime - startTime) / 1_000_000.0);
         }
 
-        @Override
-        public void onGenericContextInteraction(GenericContextInteractionEvent<?> event) {
+        private void handleContextCommand(GenericContextInteractionEvent<?> event) {
             long startTime = System.nanoTime();
             String commandName = event.getName();
 
@@ -356,16 +368,17 @@ public class InteractionProcessor {
                 }
                 
                 Log.err("An error occurred during command execution ({}):", e, contextInteraction.getName());
+                replyError(event);
             } catch (Throwable e) {
                 Log.err("An error occurred during command execution ({}):", e, contextInteraction.getName());
+                replyError(event);
             }
             
             long endTime = System.nanoTime();
             Log.debug("Context interaction {} processed in {} ms", event.getName(), (endTime - startTime) / 1_000_000.0);
         }
         
-        @Override
-        public void onGenericInteractionCreate(GenericInteractionCreateEvent event) {
+        private void handleComponent(GenericInteractionCreateEvent event) {
             if (event instanceof SlashCommandInteractionEvent || event instanceof GenericContextInteractionEvent)
                 return;
             
@@ -410,12 +423,19 @@ public class InteractionProcessor {
                 }
                 
                 Log.err("An error occurred during command execution ({}):", e, interaction.getName());
+                replyError(replyCallback);
             } catch (Throwable e) {
                 Log.err("An error occurred during command execution ({}):", e, interaction.getName());
+                replyError(replyCallback);
             }
             
             long endTime = System.nanoTime();
             Log.debug("Component interaction {} processed in {} ms", interactionId, (endTime - startTime) / 1_000_000.0);
+        }
+        
+        private void replyError(IReplyCallback callback) {
+            if (callback.isAcknowledged()) return;
+            callback.reply("Une erreur est survenue. Veuillez contacter un développeur si l'erreur persiste.").setEphemeral(true).queue();
         }
     }
 }

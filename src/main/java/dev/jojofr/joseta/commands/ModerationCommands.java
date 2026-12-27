@@ -38,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 public class ModerationCommands {
     private static final int SANCTION_PER_PAGE = 5;
     public static final Map<Long, ModlogMessage> modlogMessages = new ConcurrentHashMap<>();
-    public static final Map<String, Long> pendingSanctions = new HashMap<>();
+    public static final Map<String, Long> pendingSanctions = new ConcurrentHashMap<>();
     
     @SlashCommandInteraction(name = "modlog", description = "Obtient l'historique de modérations d'un membre.", permissions = Permission.MODERATE_MEMBERS)
     public void modlog(SlashCommandInteractionEvent event,
@@ -137,7 +137,7 @@ public class ModerationCommands {
     }
     
     
-    public static Map<MessageChannelUnion, Integer> pendingClear = new HashMap<>();
+    public static final Map<Long, Integer> pendingClear = new ConcurrentHashMap<>();
     
     @SlashCommandInteraction(name = "clear", description = "Supprime un nombre de messages dans le salon actuel.", permissions = Permission.MESSAGE_MANAGE)
     public void clear(SlashCommandInteractionEvent event,
@@ -155,10 +155,10 @@ public class ModerationCommands {
             event.reply("Vous allez supprimer " + amount + " messages. Êtes-vous sûr ?").setComponents(
                 ActionRow.of(Button.success("moderation:clear:confirm", "Confirmer"))
             ).setEphemeral(true).queue(
-                hook -> hook.deleteOriginal().queueAfter(10, TimeUnit.SECONDS, v -> pendingClear.remove(channel))
+                hook -> hook.deleteOriginal().queueAfter(10, TimeUnit.SECONDS, v -> pendingClear.remove(channel.getIdLong()))
             );
             
-            pendingClear.put(channel, amount);
+            pendingClear.put(channel.getIdLong(), amount);
         } else {
             try {
                 List<Message> messages = channel.getIterableHistory().takeAsync(amount).get();
@@ -180,19 +180,17 @@ public class ModerationCommands {
     
     @Interaction(id = "moderation:clear:confirm")
     public void clearConfirm(ButtonInteractionEvent event) {
-        if (pendingClear.isEmpty()) return;
-        if (!pendingClear.containsKey(event.getChannel())) {
+        MessageChannelUnion channel = event.getChannel();
+        Integer amount = pendingClear.remove(channel.getIdLong());
+        if (amount == null) {
             event.reply("Aucune action en attente pour ce salon.").setEphemeral(true).queue();
             return;
         }
         
-        MessageChannelUnion channel = event.getChannel();
-        int amount = pendingClear.get(channel);
         try {
             List<Message> messages = channel.getIterableHistory().takeAsync(amount).get();
             if (messages.isEmpty()) {
                 event.reply("Aucun message à supprimer.").setEphemeral(true).queue();
-                pendingClear.remove(channel);
                 return;
             }
             
@@ -200,7 +198,6 @@ public class ModerationCommands {
             event.reply(amount + " messages ont été supprimés.").setEphemeral(true).queue(
                 hook -> hook.deleteOriginal().queueAfter(5, TimeUnit.SECONDS)
             );
-            pendingClear.remove(channel);
         } catch (InterruptedException | ExecutionException e) {
             event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
             Log.err("Error while executing a command ('clear').", e);
