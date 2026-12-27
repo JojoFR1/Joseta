@@ -50,7 +50,7 @@ public class Env {
             int end = value.indexOf(quote, 1);
             while (end > 0 && value.charAt(end - 1) == '\\') end = value.indexOf(quote, end + 1);
             
-            if (end < 0) throw new IllegalArgumentException("Unclosed quote in the.env file. Key: " + key);
+            if (end < 0) throw new IllegalArgumentException("Unclosed quote in the .env file. Key: " + key);
             return value.substring(1, end);
         }
         

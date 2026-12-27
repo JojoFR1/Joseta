@@ -258,9 +258,9 @@ public class ReminderCommand {
         ReminderListMessage reminderMessage = getReminderListMessage(event);
         if (reminderMessage == null) return;
         
-        int reminderId = Integer.parseInt(event.getComponentId().substring("reminders:delete:".length(), event.getComponentId().length() - 1));
-        Database.reminders().delete(reminderMessage.reminders.get(reminderId).id());
-        reminderMessage.reminders.remove(reminderId);
+        long reminderId = Long.parseLong(event.getComponentId().substring("reminders:delete:".length(), event.getComponentId().length() - 1));
+        Database.reminders().delete(reminderId);
+        reminderMessage.reminders.removeIf(reminder -> reminder.id() == reminderId);
         
         event.reply("Le rappel a bien été supprimé.").setEphemeral(true).queue();
         event.getMessage().editMessageComponents(generateContainer(reminderMessage.reminders, event.getUser(), reminderMessage.currentPage, reminderMessage.lastPage))
@@ -293,7 +293,7 @@ public class ReminderCommand {
                         OverflowMenu.of(
                             OverflowMenuGroup.of(
                                 MenuActionItem.ofDefault("reminders:edit:" + i + "n", "Modifier").withEmoji(Emoji.fromUnicode("✏️")),
-                                MenuActionItem.ofDanger("reminders:delete:" + i + "n", "Supprimer").withEmoji(Emoji.fromUnicode("🗑️"))
+                                MenuActionItem.ofDanger("reminders:delete:" + reminder.id() + "n", "Supprimer").withEmoji(Emoji.fromUnicode("🗑️"))
                             )
                         ),
                         TextDisplay.of(content.toString())

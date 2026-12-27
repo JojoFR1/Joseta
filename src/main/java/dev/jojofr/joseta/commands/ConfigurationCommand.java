@@ -89,36 +89,40 @@ public class ConfigurationCommand {
     public void onConfigSaveButton(ButtonInteractionEvent event) {
         ConfigurationMessage configurationMessage = checkConfigurationMessage(event, event.getMessageIdLong());
         if (configurationMessage == null) return;
-        if (!configurationMessage.hasChanged && !event.isAcknowledged()) {
-            event.reply("Aucune modification à enregistrer.").setEphemeral(true).queue();
-            return;
-        };
         
-        long guildId = event.getGuild().getIdLong();
-        Database.useTransaction(() -> {
-            Database.configurations().upsert(configurationMessage.configuration);
+        synchronized (configurationMessage) {
+            if (!configurationMessage.hasChanged && !event.isAcknowledged()) {
+                event.reply("Aucune modification à enregistrer.").setEphemeral(true).queue();
+                return;
+            }
+            ;
+            
+            long guildId = event.getGuild().getIdLong();
+            Database.useTransaction(() -> {
+                Database.configurations().upsert(configurationMessage.configuration);
+                
+                if (configurationMessage.hasMarkovBlacklistChanged) {
+                    Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.USER, configurationMessage.pendingMarkovUserBlacklist);
+                    Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.ROLE, configurationMessage.pendingMarkovRoleBlacklist);
+                    Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.CHANNEL, configurationMessage.pendingMarkovChannelBlacklist);
+                }
+            });
+            
+            GuildConfiguration guildConfiguration = BotCache.getGuildConfiguration(guildId);
+            guildConfiguration.configuration = configurationMessage.configuration;
             
             if (configurationMessage.hasMarkovBlacklistChanged) {
-                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.USER, configurationMessage.pendingMarkovUserBlacklist);
-                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.ROLE, configurationMessage.pendingMarkovRoleBlacklist);
-                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.CHANNEL, configurationMessage.pendingMarkovChannelBlacklist);
+                guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
+                MessageDatabase.updateMarkovEligibility(guildId);
             }
-        });
-        
-        GuildConfiguration guildConfiguration = BotCache.getGuildConfiguration(guildId);
-        guildConfiguration.configuration = configurationMessage.configuration;
-        
-        if (configurationMessage.hasMarkovBlacklistChanged) {
-            guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
-            MessageDatabase.updateMarkovEligibility(guildId);
+            
+            configurationMessage.hasChanged = false;
+            configurationMessage.hasMarkovBlacklistChanged = false;
+            configurationMessage.isMainMenu = true;
+            
+            event.reply("La configuration du serveur a été enregistrée avec succès.").setEphemeral(true).queue();
+            event.getMessage().editMessageComponents(createMainMenuContainer(configurationMessage)).useComponentsV2().queue();
         }
-        
-        configurationMessage.hasChanged = false;
-        configurationMessage.hasMarkovBlacklistChanged = false;
-        configurationMessage.isMainMenu = true;
-        
-        event.reply("La configuration du serveur a été enregistrée avec succès.").setEphemeral(true).queue();
-        event.getMessage().editMessageComponents(createMainMenuContainer(configurationMessage)).useComponentsV2().queue();
     }
     
     @Interaction(id = "config:cat_*:toggle")
@@ -366,48 +370,63 @@ public class ConfigurationCommand {
         ConfigurationMessage configurationMessage = checkConfigurationMessage(event, event.getMessageIdLong());
         if (configurationMessage == null) return;
         
-        String menuId = event.getComponentId();
-        List<IMentionable> selectedValues = event.getValues();
-        Long selectedId = selectedValues.isEmpty() ? null : selectedValues.getFirst().getIdLong();
-        switch (menuId) {
-            case "config:cat_counting:channel_select" -> configurationMessage.update(config -> config.withCounting(config.counting().withChannelId(selectedId)));
-            case "config:cat_counting:second_channel_select" -> configurationMessage.update(config -> config.withCounting(config.counting().withSpecialChannelId(selectedId)));
-            case "config:cat_markov:mentionable_blacklist_select" -> {
-                configurationMessage.pendingMarkovUserBlacklist.clear();
-                configurationMessage.pendingMarkovRoleBlacklist.clear();
-                
-                selectedValues.forEach(mentionable -> {
-                    if (mentionable instanceof User || mentionable instanceof Member) {
-                        configurationMessage.pendingMarkovUserBlacklist.add(mentionable.getIdLong());
-                    } else if (mentionable instanceof Role) {
-                        configurationMessage.pendingMarkovRoleBlacklist.add(mentionable.getIdLong());
-                    }
-                });
-                
-                configurationMessage.hasMarkovBlacklistChanged = true;
+        synchronized (configurationMessage) {
+            String menuId = event.getComponentId();
+            List<IMentionable> selectedValues = event.getValues();
+            Long selectedId = selectedValues.isEmpty() ? null : selectedValues.getFirst().getIdLong();
+            switch (menuId) {
+                case "config:cat_counting:channel_select" ->
+                    configurationMessage.update(config -> config.withCounting(config.counting().withChannelId(selectedId)));
+                case "config:cat_counting:second_channel_select" ->
+                    configurationMessage.update(config -> config.withCounting(config.counting().withSpecialChannelId(selectedId)));
+                case "config:cat_markov:mentionable_blacklist_select" -> {
+                    configurationMessage.pendingMarkovUserBlacklist.clear();
+                    configurationMessage.pendingMarkovRoleBlacklist.clear();
+                    
+                    selectedValues.forEach(mentionable -> {
+                        if (mentionable instanceof User || mentionable instanceof Member) {
+                            configurationMessage.pendingMarkovUserBlacklist.add(mentionable.getIdLong());
+                        } else if (mentionable instanceof Role) {
+                            configurationMessage.pendingMarkovRoleBlacklist.add(mentionable.getIdLong());
+                        }
+                    });
+                    
+                    configurationMessage.hasMarkovBlacklistChanged = true;
+                }
+                case "config:cat_markov:channel_blacklist_select" -> {
+                    configurationMessage.pendingMarkovChannelBlacklist.clear();
+                    configurationMessage.pendingMarkovChannelBlacklist.addAll(selectedValues.stream().map(ISnowflake::getIdLong).collect(Collectors.toSet()));
+                    
+                    configurationMessage.hasMarkovBlacklistChanged = true;
+                }
+                case "config:cat_moderation:honey_pot:channel_select" ->
+                    configurationMessage.update(config -> config.withModeration(config.moderation().withHoneypotChannelId(selectedId)));
+                case "config:cat_moderation:rules:channel_select" ->
+                    configurationMessage.currentRulesChannelId = selectedId;
+                case "config:cat_welcome:channel_select" ->
+                    configurationMessage.update(config -> config.withWelcome(config.welcome().withChannelId(selectedId)));
+                case "config:cat_welcome:join_role_select" ->
+                    configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleId(selectedId)));
+                case "config:cat_welcome:join_bot_role_select" ->
+                    configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleBotId(selectedId)));
+                case "config:cat_welcome:verified_role_select" ->
+                    configurationMessage.update(config -> config.withRoles(config.roles().withRoleVerifiedId(selectedId)));
             }
-            case "config:cat_markov:channel_blacklist_select" -> {
-                configurationMessage.pendingMarkovChannelBlacklist.clear();
-                configurationMessage.pendingMarkovChannelBlacklist.addAll(selectedValues.stream().map(ISnowflake::getIdLong).collect(Collectors.toSet()));
-                
-                configurationMessage.hasMarkovBlacklistChanged = true;
-            }
-            case "config:cat_moderation:honey_pot:channel_select" -> configurationMessage.update(config -> config.withModeration(config.moderation().withHoneypotChannelId(selectedId)));
-            case "config:cat_moderation:rules:channel_select" -> configurationMessage.currentRulesChannelId = selectedId;
-            case "config:cat_welcome:channel_select" -> configurationMessage.update(config -> config.withWelcome(config.welcome().withChannelId(selectedId)));
-            case "config:cat_welcome:join_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleId(selectedId)));
-            case "config:cat_welcome:join_bot_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withJoinRoleBotId(selectedId)));
-            case "config:cat_welcome:verified_role_select" -> configurationMessage.update(config -> config.withRoles(config.roles().withRoleVerifiedId(selectedId)));
+            
+            configurationMessage.hasChanged = true;
+            event.editComponents(switch (menuId) {
+                case "config:cat_counting:channel_select", "config:cat_counting:second_channel_select" ->
+                    createCountingMenuContainer(configurationMessage);
+                case "config:cat_markov:mentionable_blacklist_select", "config:cat_markov:channel_blacklist_select" ->
+                    createMarkovMenuContainer(configurationMessage);
+                case "config:cat_moderation:rules:channel_select", "config:cat_moderation:honey_pot:channel_select" ->
+                    createModerationMenuContainer(configurationMessage);
+                case "config:cat_welcome:channel_select", "config:cat_welcome:join_role_select",
+                     "config:cat_welcome:join_bot_role_select", "config:cat_welcome:verified_role_select" ->
+                    createWelcomeMenuContainer(configurationMessage);
+                default -> null;
+            }).useComponentsV2().queue();
         }
-        
-        configurationMessage.hasChanged = true;
-        event.editComponents(switch (menuId) {
-            case "config:cat_counting:channel_select", "config:cat_counting:second_channel_select" -> createCountingMenuContainer(configurationMessage);
-            case "config:cat_markov:mentionable_blacklist_select", "config:cat_markov:channel_blacklist_select" -> createMarkovMenuContainer(configurationMessage);
-            case "config:cat_moderation:rules:channel_select", "config:cat_moderation:honey_pot:channel_select" -> createModerationMenuContainer(configurationMessage);
-            case "config:cat_welcome:channel_select", "config:cat_welcome:join_role_select", "config:cat_welcome:join_bot_role_select", "config:cat_welcome:verified_role_select" -> createWelcomeMenuContainer(configurationMessage);
-            default -> null;
-        }).useComponentsV2().queue();
     }
     
     @Interaction(id = "config:cat_counting:mode_select")

@@ -307,12 +307,12 @@ public class StatsCommand {
         StringSelectMenu.Builder typeSelect = StringSelectMenu.create("stats:leaderboard:type:" + statsMessage.userId)
             .addOption("Classement messages", "m", "Classement des messages")
             .addOption("Classement temps vocal", "v", "Classement du temps de vocal")
-            .setPlaceholder("Sélectionnez le type de classement")
-            .setDefaultValues(String.valueOf(statsMessage.leaderboardType));
+            .setPlaceholder("Sélectionnez le type de classement");
         if (statsMessage.config.counting().channelId() != null)
             typeSelect.addOption("Classement comptage", "c", "Classement du comptage");
         if (statsMessage.config.counting().specialChannelId() != null)
             typeSelect.addOption("Classement comptage spécial", "s", "Classement du comptage spécial");
+        typeSelect.setDefaultValues(String.valueOf(statsMessage.leaderboardType));
         
         int startIndex = statsMessage.currentPage * 10;
         int endIndex = startIndex + 10;
