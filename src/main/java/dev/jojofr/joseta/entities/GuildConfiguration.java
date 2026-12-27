@@ -60,6 +60,10 @@ public class GuildConfiguration {
                 Log.err("Failed to update accent color for guild: {} (ID: {})", e, guild.getName(), guild.getIdLong());
                 accentColor = Color.GRAY;
             }
+        }).exceptionally(e -> {
+            Log.err("Failed to download the icon of guild: {} (ID: {})", e, guild.getName(), guild.getIdLong());
+            accentColor = Color.GRAY;
+            return null;
         });
     }
     

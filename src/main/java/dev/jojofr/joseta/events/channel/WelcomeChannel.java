@@ -123,7 +123,7 @@ public class WelcomeChannel {
     public static CompletableFuture<BufferedImage> downloadAvatar(User user) {
         return user.getEffectiveAvatar().download(AVATAR_SIZE).thenApply(in -> {
             BufferedImage image;
-            try { image = ImageIO.read(in); }
+            try (in) { image = ImageIO.read(in); }
             catch (IOException e) {
                 throw new CompletionException("Failed to read avatar image for user " + user.getIdLong(), e);
             }
