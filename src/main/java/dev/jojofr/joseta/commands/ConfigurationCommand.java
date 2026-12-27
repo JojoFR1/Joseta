@@ -554,7 +554,7 @@ public class ConfigurationCommand {
             
             TextDisplay.of("### Salon de comptage\n-# Le salon où le comptage est actif."),
             createChannelSelect("config:cat_counting:channel_select", "Sélectionnez un salon de comptage",
-                configurationMessage.getConfigurationEntity().countingSpecialChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
+                configurationMessage.getConfigurationEntity().countingChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
             
             TextDisplay.of("### Salon de comptage spécial\n-# Le salon où le comptage spécial est actif."),
             createChannelSelect("config:cat_counting:second_channel_select", "Sélectionnez un salon de comptage",

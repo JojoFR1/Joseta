@@ -244,7 +244,7 @@ public class ReminderCommand {
                         return;
                     }
                     
-                    DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt());
+                    DiscordTimestamp timestamp = DiscordTimestamp.from(edited.remindAt());
                     privateChannel.sendMessage("⏰ Nouveau rappel ajouté pour le " + timestamp.longFull() + " (" + timestamp.relative() + "). Il vous sera envoyé ici.").queue();
                 },
                 fail -> event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
