@@ -8,6 +8,7 @@ import dev.jojofr.joseta.database.daos.ConfigurationDao;
 import dev.jojofr.joseta.database.daos.MarkovBlacklistDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.helper.MessageDatabase;
+import dev.jojofr.joseta.entities.GuildConfiguration;
 import dev.jojofr.joseta.entities.messages.ConfigurationMessage;
 import dev.jojofr.joseta.events.channel.CountingChannel;
 import dev.jojofr.joseta.utils.BotCache;
@@ -94,24 +95,24 @@ public class ConfigurationCommand {
             return;
         };
         
+        long guildId = event.getGuild().getIdLong();
         Database.useTransaction(() -> {
-            Database.configurations().upsert(configurationMessage.guildConfiguration.configuration);
+            Database.configurations().upsert(configurationMessage.configuration);
             
             if (configurationMessage.hasMarkovBlacklistChanged) {
-                long guildId = configurationMessage.guildConfiguration.configuration.guildId;
-                
                 Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.USER, configurationMessage.pendingMarkovUserBlacklist);
                 Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.ROLE, configurationMessage.pendingMarkovRoleBlacklist);
                 Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.CHANNEL, configurationMessage.pendingMarkovChannelBlacklist);
-                
-                configurationMessage.guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
             }
         });
         
-        BotCache.putGuildConfiguration(configurationMessage.guildConfiguration.configuration.guildId, configurationMessage.guildConfiguration);
+        GuildConfiguration guildConfiguration = BotCache.getGuildConfiguration(guildId);
+        guildConfiguration.configuration = new ConfigurationEntity(configurationMessage.configuration);
         
-        if (configurationMessage.hasMarkovBlacklistChanged)
-            MessageDatabase.updateMarkovEligibility(event.getGuild().getIdLong());
+        if (configurationMessage.hasMarkovBlacklistChanged) {
+            guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
+            MessageDatabase.updateMarkovEligibility(guildId);
+        }
         
         configurationMessage.hasChanged = false;
         configurationMessage.hasMarkovBlacklistChanged = false;

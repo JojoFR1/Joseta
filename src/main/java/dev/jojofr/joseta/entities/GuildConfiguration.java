@@ -15,20 +15,13 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class GuildConfiguration {
-    public final ConfigurationEntity configuration;
-    public Set<Long> markovBlacklistIds = new HashSet<>();
+    public volatile ConfigurationEntity configuration;
+    public volatile Set<Long> markovBlacklistIds;
+    public volatile Color accentColor;
     
-    public Color accentColor = null;
-    
-    public GuildConfiguration(ConfigurationEntity configuration) {
+    public GuildConfiguration(ConfigurationEntity configuration, Set<Long> markovBlacklistIds) {
         this.configuration = configuration;
-    }
-    
-    public GuildConfiguration(GuildConfiguration other) {
-        this.configuration = new ConfigurationEntity(other.configuration);
-        this.markovBlacklistIds = new HashSet<>(other.markovBlacklistIds);
-        
-        this.accentColor = other.accentColor;
+        this.markovBlacklistIds = markovBlacklistIds;
     }
     
     public void updateAccentColor(Guild guild) {

@@ -11,7 +11,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class ConfigurationMessage {
-    public GuildConfiguration guildConfiguration;
+    public ConfigurationEntity configuration;
     public Set<Long> pendingMarkovUserBlacklist;
     public Set<Long> pendingMarkovRoleBlacklist;
     public Set<Long> pendingMarkovChannelBlacklist;
@@ -24,7 +24,7 @@ public class ConfigurationMessage {
     public final Instant timestamp;
     
     public ConfigurationMessage(long guildId, Instant timestamp) {
-        this.guildConfiguration = new GuildConfiguration(BotCache.getGuildConfiguration(guildId));
+        this.configuration = new ConfigurationEntity(BotCache.getConfiguration(guildId));
         
         this.pendingMarkovUserBlacklist = new HashSet<>();
         this.pendingMarkovRoleBlacklist = new HashSet<>();
@@ -38,6 +38,6 @@ public class ConfigurationMessage {
     }
     
     public ConfigurationEntity getConfigurationEntity() {
-        return guildConfiguration.configuration;
+        return configuration;
     }
 }

@@ -43,16 +43,12 @@ public class BotCache {
                 Database.configurations().upsert(finalConfig);
             }
             
-            GuildConfiguration guildConfig = new GuildConfiguration(config);
-            guildConfig.markovBlacklistIds = Database.markovBlacklist().getAllIds(id);
-            
-            return guildConfig;
+            return new GuildConfiguration(config, Database.markovBlacklist().getAllIds(id));
         });
     }
     
     public static ConfigurationEntity getConfiguration(long guildId) { return getGuildConfiguration(guildId).configuration; }
     
-    public static void putGuildConfiguration(long guildId, GuildConfiguration guildConfig) { guildConfigurations.put(guildId, guildConfig); }
     public static void removeGuildConfiguration(long guildId) { guildConfigurations.remove(guildId); }
     
     private static final long EXTRA_EXCLUDED_CHANNEL_ID = 1534307776963022848L;
