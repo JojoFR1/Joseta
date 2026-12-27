@@ -53,6 +53,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 @InteractionModule
 public class ReminderCommand {
+    private static final ZoneId PARIS = ZoneId.of("Europe/Paris");
     
     @SlashCommandInteraction(name = "reminder add", description = "Ajouter un rappel pour plus tard.")
     public void reminderAdd(SlashCommandInteractionEvent event,
@@ -67,10 +68,8 @@ public class ReminderCommand {
                             @Option(description = "Si le rappel doit être envoyé en MP (par défaut dans le canal).") Boolean dm)
     {
         if (dm == null) dm = false;
-        boolean repeat = repeatTime != null;
         
-        ZoneId parisZone = ZoneId.of("Europe/Paris");
-        LocalDateTime now = LocalDateTime.now(parisZone);
+        LocalDateTime now = LocalDateTime.now(PARIS);
         LocalDateTime remindAt;
         if (remindAfter != null && !remindAfter.isEmpty()) remindAt = now.plusSeconds(TimeUtils.parseTime(remindAfter));
         else
@@ -97,12 +96,12 @@ public class ReminderCommand {
             return;
         }
         
-        ReminderEntity reminder = new ReminderEntity(event.getGuild().getIdLong(), event.getChannelIdLong(), userId, message, remindAt.atZone(parisZone).toInstant(), repeat ? TimeUtils.parseTime(repeatTime) : -1, dm, repeat);
+        ReminderEntity reminder = ReminderEntity.create(event.getGuild().getIdLong(), event.getChannelIdLong(), userId, message, remindAt.atZone(PARIS).toInstant(), TimeUtils.parseTime(repeatTime), dm);
         Database.reminders().insert(reminder);
         
-        DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt);
+        DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt());
         event.reply("⏰ Votre rappel a été ajouté pour le " + timestamp.longFull() + " (" + timestamp.relative() + ")."
-            + (repeat ? " Il sera répété tous les " + TimeUtils.formatTime(reminder.repeatAfter, true) + "." : "")
+            + (reminder.repeat() ? " Il sera répété tous les " + TimeUtils.formatTime(reminder.repeatAfter(), true) + "." : "")
             + (dm ? " Il vous sera envoyé en message privé." : "")).setEphemeral(true).queue();
         
         if (dm) {
@@ -166,10 +165,10 @@ public class ReminderCommand {
         String id = event.getCustomId() + ":modal";
         
         ReminderEntity reminder = reminderMessage.reminders.get(reminderId);
-        LocalDateTime time = LocalDateTime.ofInstant(reminder.remindAt, ZoneId.of("Europe/Paris"));
+        LocalDateTime time = LocalDateTime.ofInstant(reminder.remindAt(), ZoneId.of("Europe/Paris"));
         
         TextInput.Builder repeatInput = TextInput.create(id + ":repeat", TextInputStyle.SHORT);
-        if (reminder.repeatAfter > 0) repeatInput.setValue(TimeUtils.formatTime(reminder.repeatAfter));
+        if (reminder.repeatAfter() > 0) repeatInput.setValue(TimeUtils.formatTime(reminder.repeatAfter()));
         
         Modal modal = Modal.create(id, "Modifier le rappel")
             .addComponents(
@@ -179,7 +178,7 @@ public class ReminderCommand {
                         .setPlaceholder("Le message de votre rappel...")
                         .setMinLength(1)
                         .setMaxLength(ScheduledEvents.REMINDER_MAX_MESSAGE_LENGTH - String.valueOf(event.getUser().getIdLong()).length())
-                        .setValue(reminder.text)
+                        .setValue(reminder.text())
                         .build()
                 ),
                 
@@ -201,7 +200,7 @@ public class ReminderCommand {
                 Label.of(
                     "Envoyé en privé",
                     "Si le rappel doit être envoyé en message privé ou dans le canal.",
-                    Checkbox.of(id + ":dm", reminder.dm)
+                    Checkbox.of(id + ":dm", reminder.dm())
                 )
             ).build();
 
@@ -227,15 +226,15 @@ public class ReminderCommand {
         try {
             newRemindAt = LocalDateTime.parse(timeString, formatter);
         }  catch (DateTimeParseException e) {
-            newRemindAt = LocalDateTime.ofInstant(reminder.remindAt, ZoneId.of("Europe/Paris"));
+            newRemindAt = LocalDateTime.ofInstant(reminder.remindAt(), PARIS);
         }
         
         long repeatTime = TimeUtils.parseTime(event.getValue(event.getCustomId() + ":repeat").getAsString());
-        boolean newRepeat = repeatTime > 0;
         boolean newDm = event.getValue(event.getCustomId() + ":dm").getAsBoolean();
         
-        reminder.setText(newMessage).setRemindAt(newRemindAt).setRepeatAfter(newRepeat ? repeatTime : -1).setDm(newDm).setRepeat(newRepeat);
-        Database.reminders().update(reminder);
+        ReminderEntity edited = reminder.withEdit(newMessage, newRemindAt.atZone(PARIS).toInstant(), repeatTime, newDm);
+        Database.reminders().update(edited);
+        reminderMessage.reminders.set(reminderId, edited);
         
         if (newDm)
             event.getUser().openPrivateChannel().queue(
@@ -245,7 +244,7 @@ public class ReminderCommand {
                         return;
                     }
                     
-                    DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt);
+                    DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt());
                     privateChannel.sendMessage("⏰ Nouveau rappel ajouté pour le " + timestamp.longFull() + " (" + timestamp.relative() + "). Il vous sera envoyé ici.").queue();
                 },
                 fail -> event.getHook().sendMessage("⚠️ Je n'ai pas pu vous envoyer de message privé pour votre rappel. Veuillez vérifier que je peux vous envoyer des messages privés.").setEphemeral(true).queue()
@@ -261,7 +260,7 @@ public class ReminderCommand {
         if (reminderMessage == null) return;
         
         int reminderId = Integer.parseInt(event.getComponentId().substring("reminders:delete:".length(), event.getComponentId().length() - 1));
-        Database.reminders().delete(reminderMessage.reminders.get(reminderId).id);
+        Database.reminders().delete(reminderMessage.reminders.get(reminderId).id());
         reminderMessage.reminders.remove(reminderId);
         
         event.reply("Le rappel a bien été supprimé.").setEphemeral(true).queue();
@@ -280,14 +279,14 @@ public class ReminderCommand {
             if (i >= reminders.size()) break;
             ReminderEntity reminder = reminders.get(i);
             
-            DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt);
+            DiscordTimestamp timestamp = DiscordTimestamp.from(reminder.remindAt());
             content.append(timestamp.longFull()).append(" (").append(timestamp.relative()).append(")");
             
-            if (reminder.repeat)
-                content.append(", ").append(" répété").append(" (tous les ").append(TimeUtils.formatTime(reminder.repeatAfter, true)).append(")");
-            if (reminder.dm) content.append(", en messages privés");
+            if (reminder.repeat())
+                content.append(", ").append(" répété").append(" (tous les ").append(TimeUtils.formatTime(reminder.repeatAfter(), true)).append(")");
+            if (reminder.dm()) content.append(", en messages privés");
             
-            content.append("\n>>> ```").append(reminder.text).append("```\n\n");
+            content.append("\n>>> ```").append(reminder.text()).append("```\n\n");
             components.add(Collapsible.of(
                 CollapsibleItem.of(
                     "Rappel n°" + (i + 1),

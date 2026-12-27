@@ -68,56 +68,53 @@ public class ScheduledEvents {
         
         for (ReminderEntity reminder : reminders) {
             try { sendReminder(reminder); }
-            catch (RuntimeException e) { Log.err("Failed to send reminder ID {}, in channel ID {}.", e, reminder.id, reminder.channelId); }
+            catch (RuntimeException e) { Log.err("Failed to send reminder ID {}, in channel ID {}.", e, reminder.id(), reminder.channelId()); }
         }
     }
     
     private static void sendReminder(ReminderEntity reminder) {
-        MessageChannel channel = JosetaBot.get().getChannelById(MessageChannel.class, reminder.channelId);
-        boolean shouldDm = reminder.dm || channel == null;
+        MessageChannel channel = JosetaBot.get().getChannelById(MessageChannel.class, reminder.channelId());
+        boolean shouldDm = reminder.dm() || channel == null;
         
-        String message = REMINDER_PREMESSAGE.replace("%userid%", String.valueOf(reminder.userId))
-            .replace("%message%", reminder.text);
+        String message = REMINDER_PREMESSAGE.replace("%userid%", String.valueOf(reminder.userId()))
+            .replace("%message%", reminder.text());
         if (!shouldDm) {
             channel.sendMessage(message).setAllowedMentions(Collections.singleton(Message.MentionType.USER)).queue(
                 success -> {
-                    if (!reminder.repeat) {
-                        Database.reminders().delete(reminder.id);
+                    if (!reminder.repeat()) {
+                        Database.reminders().delete(reminder.id());
                         return;
                     }
                     
-                    reminder.remindAt = Instant.now().plusSeconds(reminder.repeatAfter);
-                    Database.reminders().update(reminder);
+                    Database.reminders().reschedule(reminder.id(), Instant.now().plusSeconds(reminder.repeatAfter()));
                 },
-                failure -> Log.err("Failed to send reminder message for reminder ID {}, in channel ID {}", failure, reminder.id, reminder.channelId)
+                failure -> Log.err("Failed to send reminder message for reminder ID {}, in channel ID {}", failure, reminder.id(), reminder.channelId())
             );
             return;
         }
         
-        JosetaBot.get().retrieveUserById(reminder.userId).queue(
+        JosetaBot.get().retrieveUserById(reminder.userId()).queue(
             user -> user.openPrivateChannel().queue(
                 privateChannel -> privateChannel.sendMessage(message).queue(
                     success -> {
-                        if (!reminder.repeat) {
-                            Database.reminders().delete(reminder.id);
+                        if (!reminder.repeat()) {
+                            Database.reminders().delete(reminder.id());
                             return;
                         }
                         
-                        reminder.remindAt = Instant.now().plusSeconds(reminder.repeatAfter);
-                        Database.reminders().update(reminder);
+                        Database.reminders().reschedule(reminder.id(), Instant.now().plusSeconds(reminder.repeatAfter()));
                     },
                     failure -> {
-                        Log.warn("Cannot send reminder DM to user {} (ID: {}) for reminder ID {}", failure, user.getName(), user.getIdLong(), reminder.id);
-                        reminder.remindAt = Instant.now().plus(6, ChronoUnit.HOURS);
-                        Database.reminders().update(reminder);
+                        Log.warn("Cannot send reminder DM to user {} (ID: {}) for reminder ID {}", failure, user.getName(), user.getIdLong(), reminder.id());
+                        Database.reminders().reschedule(reminder.id(), Instant.now().plus(6, ChronoUnit.HOURS));
                         
                         if (channel == null) return;
                         channel.sendMessage("⚠️ "+ user.getAsMention() +", je n'ai pas pu t'envoyer un message privé pour ton rappel. Je réessayerai plus tard, vérifie que je peux t'envoyer des messages privés.").queue();
                     }
                 )),
             failure -> {
-                Log.warn("Failed to retrieve user {} (ID: {}) for reminder ID {}. The reminder will be deleted.", failure, reminder.userId, reminder.id);
-                Database.reminders().delete(reminder.id);
+                Log.warn("Failed to retrieve user {} (ID: {}) for reminder ID {}. The reminder will be deleted.", failure, reminder.userId(), reminder.id());
+                Database.reminders().delete(reminder.id());
             });
     }
     
