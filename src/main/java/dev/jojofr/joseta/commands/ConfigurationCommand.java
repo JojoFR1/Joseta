@@ -742,14 +742,16 @@ public class ConfigurationCommand {
     private ActionRow createChannelSelect(String id, String placeholder, Long selectedId, ChannelType... types) {
         EntitySelectMenu.Builder menu = EntitySelectMenu.create(id, EntitySelectMenu.SelectTarget.CHANNEL)
             .setPlaceholder(placeholder)
-            .setChannelTypes(types);
+            .setChannelTypes(types)
+            .setRequiredRange(0, 1);
         if (selectedId != null) menu.setDefaultValues(EntitySelectMenu.DefaultValue.channel(selectedId));
         return ActionRow.of(menu.build());
     }
     
     private ActionRow createRoleSelect(String id, String placeholder, Long selectedId) {
         EntitySelectMenu.Builder menu = EntitySelectMenu.create(id, EntitySelectMenu.SelectTarget.ROLE)
-            .setPlaceholder(placeholder);
+            .setPlaceholder(placeholder)
+            .setRequiredRange(0, 1);
         if (selectedId != null) menu.setDefaultValues(EntitySelectMenu.DefaultValue.role(selectedId));
         return ActionRow.of(menu.build());
     }
