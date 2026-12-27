@@ -12,8 +12,8 @@ import java.util.List;
 
 public interface ReminderDao {
     @SqlUpdate("""
-        INSERT INTO reminders (guild_id, channel_id, user_id, text, remind_at, repeat_after, dm, repeat)
-        VALUES (:guildId, :channelId, :userId, :text, :remindAt, :repeatAfter, :dm, :repeat)
+        INSERT INTO reminders (guild_id, channel_id, user_id, text, created_at, remind_at, repeat_after, dm, repeat)
+        VALUES (:guildId, :channelId, :userId, :text, :createdAt, :remindAt, :repeatAfter, :dm, :repeat)
     """)
     void insert(@BindMethods ReminderEntity reminder);
     
