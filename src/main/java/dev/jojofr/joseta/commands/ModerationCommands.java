@@ -24,6 +24,8 @@ import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.unions.MessageChannelUnion;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.exceptions.ErrorHandler;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 
 import java.awt.*;
 import java.time.Instant;
@@ -261,7 +263,7 @@ public class ModerationCommands {
         else reasonFinal = reason;
         
         pendingSanctions.put(member.getIdLong() + ":timeout", event.getUser().getIdLong());
-        member.timeoutFor(TimeUtils.parseTime(time), TimeUnit.SECONDS).reason(reasonFinal).queue(
+        member.timeoutFor(timeSeconds, TimeUnit.SECONDS).reason(reasonFinal).queue(
             s -> event.reply("Le membre a bien été mis en timeout.").setEphemeral(true).queue(),
             f -> {
                 event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
@@ -355,27 +357,24 @@ public class ModerationCommands {
     public void unban(SlashCommandInteractionEvent event,
                       @Option(description = "L'identifiant du membre à débannir.", required = true, autoComplete = true) String userId)
     {
-        if (!check(event, null)) return;
-        
-        long userIdLong;
-        try {
-            userIdLong = Long.parseLong(userId);
-        } catch (NumberFormatException e) {
-            event.reply("L'identifiant utilisateur fourni est invalide.").setEphemeral(true).queue();
+        if (!BotCache.getConfiguration(event.getGuild().getIdLong()).moderationEnabled) {
+            event.reply("La modération est désactivée sur ce serveur.").setEphemeral(true).queue();
             return;
         }
         
-        if (event.getGuild().retrieveBanList().stream().noneMatch(b -> b.getUser().getIdLong() == userIdLong)) {
-            event.reply("Cette utilisateur n'est pas banni.").setEphemeral(true).queue();
+        long userIdLong;
+        try { userIdLong = Long.parseLong(userId); }
+        catch (NumberFormatException e) {
+            event.reply("L'identifiant utilisateur fourni est invalide.").setEphemeral(true).queue();
             return;
         }
         
         event.getGuild().unban(UserSnowflake.fromId(userIdLong)).queue(
             s -> event.reply("Le membre a bien été débanni.").setEphemeral(true).queue(),
-            f -> {
+            new ErrorHandler(f -> {
                 event.reply("Une erreur est survenue lors de l'exécution de la commande.").setEphemeral(true).queue();
                 Log.err("Error while executing a command ('unban').", f);
-            }
+            }).handle(ErrorResponse.UNKNOWN_BAN, f -> event.reply("Cet utilisateur n'est pas banni.").setEphemeral(true).queue())
         );
     }
     

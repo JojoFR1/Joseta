@@ -12,6 +12,7 @@ import net.dv8tion.jda.api.audit.ActionType;
 import net.dv8tion.jda.api.audit.AuditLogEntry;
 import net.dv8tion.jda.api.audit.AuditLogKey;
 import net.dv8tion.jda.api.audit.TargetType;
+import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
 import net.dv8tion.jda.api.events.guild.GuildAuditLogEntryCreateEvent;
 import net.dv8tion.jda.api.events.guild.GuildBanEvent;
@@ -37,7 +38,9 @@ public class SanctionEvents {
             return;
         }
         
-        User user = event.getGuild().getMemberById(entry.getTargetIdLong()).getUser();
+        Member member = event.getGuild().getMemberById(entry.getTargetIdLong());
+        if (member == null) return;
+        User user = member.getUser();
         String reason = entry.getReason() == null ? "Aucun motif fourni." : entry.getReason();
         long moderatorId = ModerationCommands.pendingSanctions.getOrDefault(user.getIdLong() + ":timeout", entry.getUserIdLong());
         long timeOutEnd = OffsetDateTime.parse(timeOutEndDate).toInstant().getEpochSecond();
