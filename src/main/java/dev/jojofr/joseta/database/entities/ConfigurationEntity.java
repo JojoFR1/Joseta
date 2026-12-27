@@ -1,10 +1,6 @@
 package dev.jojofr.joseta.database.entities;
 
-import net.dv8tion.jda.api.entities.Role;
-import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import org.jdbi.v3.core.mapper.Nested;
-
-import java.lang.reflect.Field;
 
 public record ConfigurationEntity(
     long guildId,

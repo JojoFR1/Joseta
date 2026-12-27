@@ -1,8 +1,6 @@
 package dev.jojofr.joseta.database.entities;
 
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 
 public record ReminderEntity(
     long id,

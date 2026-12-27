@@ -2,7 +2,6 @@ package dev.jojofr.joseta.events.channel;
 
 import dev.jojofr.joseta.JosetaBot;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.MessageDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import dev.jojofr.joseta.database.entities.MessageEntity;
 import dev.jojofr.joseta.database.helper.UserDatabase;

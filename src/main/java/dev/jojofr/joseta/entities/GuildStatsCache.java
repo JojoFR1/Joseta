@@ -1,14 +1,8 @@
 package dev.jojofr.joseta.entities;
 
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.MessageDao;
-import dev.jojofr.joseta.database.daos.UserDao;
-import dev.jojofr.joseta.database.entities.ConfigurationEntity;
-import dev.jojofr.joseta.database.entities.LeaderboardEntry;
-import dev.jojofr.joseta.utils.BotCache;
 
 import java.time.Instant;
-import java.util.List;
 
 public record GuildStatsCache(
     int totalMessages,

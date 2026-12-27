@@ -1,7 +1,6 @@
 package dev.jojofr.joseta.annotations.interactions;
 
 import dev.jojofr.joseta.annotations.types.EventPriority;
-import dev.jojofr.joseta.utils.Log;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;

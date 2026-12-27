@@ -1,8 +1,6 @@
 package dev.jojofr.joseta.database.helper;
 
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.GuildDao;
-import dev.jojofr.joseta.database.daos.SanctionDao;
 import dev.jojofr.joseta.database.daos.UserDao;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.database.entities.UserEntity;

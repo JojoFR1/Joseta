@@ -2,9 +2,6 @@ package dev.jojofr.joseta.database.daos;
 
 import dev.jojofr.joseta.database.entities.LeaderboardEntry;
 import dev.jojofr.joseta.database.entities.MessageEntity;
-import org.jdbi.v3.sqlobject.config.RegisterConstructorMapper;
-import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
-import org.jdbi.v3.sqlobject.customizer.BindFields;
 import org.jdbi.v3.sqlobject.customizer.BindList;
 import org.jdbi.v3.sqlobject.customizer.BindMethods;
 import org.jdbi.v3.sqlobject.customizer.FetchSize;

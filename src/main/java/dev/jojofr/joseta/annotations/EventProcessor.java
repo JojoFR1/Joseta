@@ -4,7 +4,6 @@ import dev.jojofr.joseta.annotations.interactions.Event;
 import dev.jojofr.joseta.annotations.types.EventHandler;
 import dev.jojofr.joseta.annotations.types.EventPriority;
 import dev.jojofr.joseta.utils.Log;
-import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.events.GatewayPingEvent;
 import net.dv8tion.jda.api.events.GenericEvent;

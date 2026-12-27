@@ -2,18 +2,12 @@ package dev.jojofr.joseta.utils;
 
 import dev.jojofr.joseta.JosetaBot;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.ConfigurationDao;
-import dev.jojofr.joseta.database.daos.MarkovBlacklistDao;
-import dev.jojofr.joseta.database.daos.MessageDao;
-import dev.jojofr.joseta.database.daos.UserDao;
 import dev.jojofr.joseta.database.entities.ConfigurationEntity;
-import dev.jojofr.joseta.database.entities.LeaderboardEntry;
 import dev.jojofr.joseta.entities.GuildConfiguration;
 import dev.jojofr.joseta.entities.GuildStatsCache;
 import net.dv8tion.jda.api.entities.emoji.Emoji;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;

@@ -12,7 +12,6 @@ import net.dv8tion.jda.api.entities.User;
 import java.awt.*;
 import java.time.Instant;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 
 public class StatsMessage {
     public final ConfigurationEntity config;

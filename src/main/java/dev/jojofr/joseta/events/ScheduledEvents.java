@@ -6,8 +6,6 @@ import dev.jojofr.joseta.commands.ModerationCommands;
 import dev.jojofr.joseta.commands.ReminderCommand;
 import dev.jojofr.joseta.commands.StatsCommand;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.ReminderDao;
-import dev.jojofr.joseta.database.daos.SanctionDao;
 import dev.jojofr.joseta.database.entities.ReminderEntity;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.utils.BotCache;

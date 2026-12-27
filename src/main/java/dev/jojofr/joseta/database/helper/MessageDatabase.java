@@ -2,9 +2,6 @@ package dev.jojofr.joseta.database.helper;
 
 import dev.jojofr.joseta.JosetaBot;
 import dev.jojofr.joseta.database.Database;
-import dev.jojofr.joseta.database.daos.BotDao;
-import dev.jojofr.joseta.database.daos.MessageAttachmentDao;
-import dev.jojofr.joseta.database.daos.MessageDao;
 import dev.jojofr.joseta.database.entities.MessageAttachmentEntity;
 import dev.jojofr.joseta.database.entities.MessageEntity;
 import dev.jojofr.joseta.utils.BotCache;
@@ -21,7 +18,6 @@ import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.utils.TimeUtil;
-import org.jdbi.v3.core.statement.PreparedBatch;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;

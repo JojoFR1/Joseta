@@ -1,7 +1,6 @@
 package dev.jojofr.joseta.database;
 
 import dev.jojofr.joseta.database.daos.BotDao;
-import dev.jojofr.joseta.database.entities.ConfigurationEntity;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.jdbi.v3.core.Handle;
 import org.jdbi.v3.core.Jdbi;
@@ -20,7 +19,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
