@@ -16,8 +16,7 @@ public class SanctionDatabase {
         Database.useTransaction(() -> {
             int sanctionNumber = Database.guilds().nextSanctionNumber(guildId);
             
-            // need to create the user if it doesn't exist yet
-            if (Database.users().getById(user.getIdLong(), guildId) == null) Database.users().upsert(new UserEntity(user, guildId));
+            Database.users().increment(UserEntity.create(user, guildId), UserDao.Counter.SANCTION_COUNT, 1);
             
             Database.sanctions().upsert(
                 SanctionEntity.create(
@@ -30,8 +29,6 @@ public class SanctionDatabase {
                     expiryTime
                 )
             );
-            
-            Database.users().incrementSanctionCount(user.getIdLong(), guildId);
         });
     }
 }

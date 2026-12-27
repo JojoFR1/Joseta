@@ -71,11 +71,11 @@ public class StatsMessage {
         });
     }
     
-    public String getVoiceTime() { return dbUser == null ? "0s" : TimeUtils.formatTime(dbUser.timeVoice / 1000); }
-    public int getCountingSuccess() { return dbUser == null ? 0 : dbUser.countingSuccess; }
-    public int getCountingFail() { return dbUser == null ? 0 : dbUser.countingFail; }
-    public int getCountingSpecialSuccess() { return dbUser == null ? 0 : dbUser.countingSpecialSuccess; }
-    public int getCountingSpecialFail() { return dbUser == null ? 0 : dbUser.countingSpecialFail; }
+    public String getVoiceTime() { return dbUser == null ? "0s" : TimeUtils.formatTime(dbUser.timeVoice() / 1000); }
+    public int getCountingSuccess() { return dbUser == null ? 0 : dbUser.countingSuccess(); }
+    public int getCountingFail() { return dbUser == null ? 0 : dbUser.countingFail(); }
+    public int getCountingSpecialSuccess() { return dbUser == null ? 0 : dbUser.countingSpecialSuccess(); }
+    public int getCountingSpecialFail() { return dbUser == null ? 0 : dbUser.countingSpecialFail(); }
     
     
     public double getSuccessRate(int success, int failures) {

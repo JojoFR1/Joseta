@@ -5,6 +5,8 @@ import dev.jojofr.joseta.database.entities.UserEntity;
 import org.jdbi.v3.sqlobject.config.RegisterConstructorMapper;
 import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
 import org.jdbi.v3.sqlobject.customizer.BindFields;
+import org.jdbi.v3.sqlobject.customizer.BindMethods;
+import org.jdbi.v3.sqlobject.customizer.Define;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 
@@ -25,62 +27,20 @@ public interface UserDao {
             counting_special_success = EXCLUDED.counting_special_success,
             counting_special_fail = EXCLUDED.counting_special_fail
     """)
-    void upsert(@BindFields UserEntity user);
-    
-    @SqlUpdate("UPDATE users SET sanction_count = sanction_count + 1 WHERE id = :id AND guild_id = :guildId")
-    void incrementSanctionCount(long id, long guildId);
+    void upsert(@BindMethods UserEntity user);
     
     @SqlUpdate("""
-        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, time_voice)
-            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, :timeVoice)
+        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, <counter>)
+            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, :amount)
         ON CONFLICT (id, guild_id) DO UPDATE SET
-            time_voice = users.time_voice + EXCLUDED.time_voice,
+            <counter> = users.<counter> + EXCLUDED.<counter>,
             name = EXCLUDED.name,
             avatar_url = EXCLUDED.avatar_url,
             creation_date = EXCLUDED.creation_date
     """)
-    void addTimeVoice(@BindFields UserEntity user);
+    void increment(@BindMethods UserEntity user, @Define Counter counter, long amount);
     
-    @SqlUpdate("""
-        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, counting_success)
-            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, 1)
-        ON CONFLICT (id, guild_id) DO UPDATE SET
-            counting_success = users.counting_success + 1,
-            name = EXCLUDED.name,
-            avatar_url = EXCLUDED.avatar_url,
-            creation_date = EXCLUDED.creation_date
-    """)
-    void incrementCountingSuccess(@BindFields UserEntity user);
-    @SqlUpdate("""
-        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, counting_fail)
-            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, 1)
-        ON CONFLICT (id, guild_id) DO UPDATE SET
-            counting_fail = users.counting_fail + 1,
-            name = EXCLUDED.name,
-            avatar_url = EXCLUDED.avatar_url,
-            creation_date = EXCLUDED.creation_date
-    """)
-    void incrementCountingFail(@BindFields UserEntity user);
-    @SqlUpdate("""
-        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, counting_special_success)
-            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, 1)
-        ON CONFLICT (id, guild_id) DO UPDATE SET
-            counting_special_success = users.counting_special_success + 1,
-            name = EXCLUDED.name,
-            avatar_url = EXCLUDED.avatar_url,
-            creation_date = EXCLUDED.creation_date
-    """)
-    void incrementCountingSpecialSuccess(@BindFields UserEntity user);
-    @SqlUpdate("""
-        INSERT INTO users (id, guild_id, name, avatar_url, creation_date, counting_special_fail)
-            VALUES (:id, :guildId, :name, :avatarUrl, :creationDate, 1)
-        ON CONFLICT (id, guild_id) DO UPDATE SET
-            counting_special_fail = users.counting_special_fail + 1,
-            name = EXCLUDED.name,
-            avatar_url = EXCLUDED.avatar_url,
-            creation_date = EXCLUDED.creation_date
-    """)
-    void incrementCountingSpecialFail(@BindFields UserEntity user);
+    enum Counter { SANCTION_COUNT, TIME_VOICE, COUNTING_SUCCESS, COUNTING_FAIL, COUNTING_SPECIAL_SUCCESS, COUNTING_SPECIAL_FAIL }
     
     
     @SqlQuery("SELECT id, time_voice as count FROM users WHERE guild_id = :guildId AND time_voice > 0 ORDER BY time_voice DESC LIMIT :limit OFFSET :offset")
@@ -93,7 +53,6 @@ public interface UserDao {
     List<LeaderboardEntry> getCountingSpecialLeaderboard(long guildId, int limit, int offset);
     
     @SqlQuery("SELECT * FROM users WHERE id = :id AND guild_id = :guildId")
-    @RegisterFieldMapper(value = UserEntity.class)
     UserEntity getById(long id, long guildId);
     
     @SqlQuery("SELECT COALESCE(SUM(time_voice), 0) FROM users WHERE guild_id = :guildId")

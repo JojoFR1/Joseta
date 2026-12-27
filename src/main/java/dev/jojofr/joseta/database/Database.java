@@ -115,6 +115,7 @@ public class Database {
         jdbi.registerRowMapper(ConstructorMapper.factory(MessageAttachmentEntity.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(SanctionEntity.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(ReminderEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(UserEntity.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(LeaderboardEntry.class));
         
         jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {

@@ -52,13 +52,13 @@ public class ModerationCommands {
         
         long userId = user.getIdLong();
         UserEntity userDb = Database.users().getById(userId, event.getGuild().getIdLong());
-        if (userDb == null || userDb.sanctionCount == 0) {
+        if (userDb == null || userDb.sanctionCount() == 0) {
             event.reply("Aucun historique de modération trouvé pour " + user.getEffectiveName() + ".").setEphemeral(true).queue();
             return;
         }
 
         // Integer division always floors the result, so we add 1 if there's a remainder to ceil the value
-        int lastPage = userDb.sanctionCount / SANCTION_PER_PAGE + (userDb.sanctionCount % SANCTION_PER_PAGE == 0 ? 0 : 1);
+        int lastPage = userDb.sanctionCount() / SANCTION_PER_PAGE + (userDb.sanctionCount() % SANCTION_PER_PAGE == 0 ? 0 : 1);
 
         // The user SHOULD have at least one sanction, but just in case
         MessageEmbed embed = generateEmbed(event.getGuild(), user, 1, lastPage);
