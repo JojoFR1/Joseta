@@ -9,18 +9,22 @@ import dev.jojofr.joseta.database.entities.MessageAttachmentEntity;
 import dev.jojofr.joseta.database.entities.MessageEntity;
 import dev.jojofr.joseta.utils.BotCache;
 import dev.jojofr.joseta.utils.Log;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.attribute.IAgeRestrictedChannel;
 import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildMessageChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
+import net.dv8tion.jda.api.utils.TimeUtil;
 import org.jdbi.v3.core.statement.PreparedBatch;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -41,7 +45,7 @@ public class MessageDatabase {
         Log.debug("Populating "+ missed +" messages table for guild: {} (ID: {})", guild.getName(), guild.getIdLong());
         
         Instant lastOnline = missedOnly ? Database.withExtension(BotDao.class, BotDao::getLastOnline) : null;
-        return getGuildMessageChannels(guild).thenCompose(channels -> populateChannels(channels, lastOnline))
+        return getGuildMessageChannels(guild, lastOnline).thenCompose(channels -> populateChannels(channels, lastOnline))
             .whenComplete((totalCount, throwable) -> {
                 if (throwable != null) Log.err("Failed to populate "+ missed + "messages table for guild: {} (ID: {})", throwable, guild.getName(), guild.getIdLong());
                 else {
@@ -59,7 +63,7 @@ public class MessageDatabase {
         
         CompletableFuture<Void>[] writeChain = new CompletableFuture[]{CompletableFuture.completedFuture(null)};
         
-        return channel.getIterableHistory().forEachAsync(message -> {
+        return channel.getIterableHistory().cache(false).forEachAsync(message -> {
             if (botLastOnline != null && message.getTimeCreated().toInstant().isBefore(botLastOnline)) return false;
             
             MessageEntity entity = buildMessageEntity(message, false);
@@ -121,8 +125,13 @@ public class MessageDatabase {
         int i = next.getAndIncrement();
         if (i >= channels.size()) return CompletableFuture.completedFuture(null);
         
-        return addChannelMessageHistory(channels.get(i), lastOnline)
+        GuildMessageChannel channel = channels.get(i);
+        return addChannelMessageHistory(channel, lastOnline)
             .thenAccept(total::addAndGet)
+            .exceptionally(throwable -> {
+                Log.err("Failed to populate the messages of channel: {} (ID: {})", throwable, channel.getName(), channel.getIdLong());
+                return null;
+            })
             .thenCompose(v -> populateNextChannel(channels, next, total, lastOnline));
     }
     
@@ -221,20 +230,42 @@ public class MessageDatabase {
         });
     }
     
-    public static CompletableFuture<List<GuildMessageChannel>> getGuildMessageChannels(Guild guild) {
+    /**
+     * Retrieves the channels and threads the bot can read.
+     *
+     * @param guild The guild to get the channels from.
+     * @param since Only returns the channels with a message sent after this instant, or all of them if {@code null}.
+     */
+    public static CompletableFuture<List<GuildMessageChannel>> getGuildMessageChannels(Guild guild, Instant since) {
+        Member selfMember = guild.getSelfMember();
         List<GuildMessageChannel> channels = new ArrayList<>();
-        List<CompletableFuture<?>> pending = new ArrayList<>();
+        List<CompletableFuture<List<ThreadChannel>>> archivedThreads = new ArrayList<>();
         
+        boolean checkArchived = since == null || since.isBefore(Instant.now().minus(1, ChronoUnit.HOURS));
         for (GuildChannel channel : guild.getChannels()) {
+            if (!selfMember.hasPermission(channel, Permission.VIEW_CHANNEL, Permission.MESSAGE_HISTORY)) continue;
+            
             if (channel instanceof GuildMessageChannel messageChannel) channels.add(messageChannel);
             if (channel instanceof StandardGuildMessageChannel standardChannel) {
                 channels.addAll(standardChannel.getThreadChannels());
-                pending.add(standardChannel.retrieveArchivedPublicThreadChannels().submit().thenAccept(channels::addAll));
-                pending.add(standardChannel.retrieveArchivedPrivateThreadChannels().submit().thenAccept(channels::addAll));
+                if (!checkArchived) continue;
+                
+                archivedThreads.add(standardChannel.retrieveArchivedPublicThreadChannels().submit());
+                if (selfMember.hasPermission(channel, Permission.MANAGE_THREADS))
+                    archivedThreads.add(standardChannel.retrieveArchivedPrivateThreadChannels().submit());
             }
         }
         
-        return CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new)).thenApply(v -> channels);
+        return CompletableFuture.allOf(archivedThreads.toArray(CompletableFuture[]::new)).thenApply(v -> {
+            for (var threads : archivedThreads) channels.addAll(threads.join());
+            if (since != null) channels.removeIf(channel -> !hasMessageSince(channel, since));
+            return channels;
+        });
+    }
+    
+    private static boolean hasMessageSince(GuildMessageChannel channel, Instant since) {
+        long latestMessageId = channel.getLatestMessageIdLong();
+        return latestMessageId != 0 && !TimeUtil.getTimeCreated(latestMessageId).toInstant().isBefore(since);
     }
     
     private static MessageEntity buildMessageEntity(Message message) { return buildMessageEntity(message, true); }
