@@ -8,9 +8,8 @@ import dev.jojofr.joseta.database.Database;
 import dev.jojofr.joseta.database.daos.BotDao;
 import dev.jojofr.joseta.events.MiscEvents;
 import dev.jojofr.joseta.events.ScheduledEvents;
-import dev.jojofr.joseta.utils.DotenvDebug;
+import dev.jojofr.joseta.utils.Env;
 import dev.jojofr.joseta.utils.Log;
-import io.github.cdimascio.dotenv.Dotenv;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.OnlineStatus;
@@ -20,6 +19,8 @@ import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
 import okhttp3.OkHttpClient;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
 public class JosetaBot {
@@ -37,19 +38,19 @@ public class JosetaBot {
      * TODO modernize old code to be more clean and similar to the newer code
      * TODO (very unlikely) add a web dashboard
      */
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         if (args.length > 0) {
             debug = args[0].equals("--debug");
             Log.setLevel(Level.DEBUG);
         }
-        Dotenv dotenv = DotenvDebug.load(debug);
+        Env env = Env.load(Path.of(".env"), debug);
         
-        if (!Database.initialize(dotenv.get("DATABASE_USER"), dotenv.get("DATABASE_PASSWORD"), dotenv.get("DATABASE_HOST"), dotenv.get("DATABASE_PORT"), dotenv.get("DATABASE_NAME"))) {
+        if (!Database.initialize(env.get("DATABASE_USER"), env.get("DATABASE_PASSWORD"), env.get("DATABASE_HOST"), env.get("DATABASE_PORT"), env.get("DATABASE_NAME"))) {
             Log.err("Database initialization failed. Exiting...");
             System.exit(1);
         }
         
-        botInstance = JDABuilder.createDefault(dotenv.get("TOKEN"))
+        botInstance = JDABuilder.createDefault(env.get("TOKEN"))
             .setMemberCachePolicy(MemberCachePolicy.ALL)
             .enableIntents(
                 GatewayIntent.GUILD_MESSAGES,

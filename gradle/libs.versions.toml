@@ -2,7 +2,6 @@
 jda = "6.8.0"
 jda-dev = "44576a6214"
 logback = "1.6.10"
-dotenv = "3.3.0"
 
 postgresql = "42.7.15"
 hikari = "7.1.0"
@@ -20,7 +19,6 @@ shadow = "9.6.1"
 jda = { group = "net.dv8tion", name = "JDA", version.ref = "jda" }
 jda-dev = { group = "io.github.freya022", name = "JDA", version.ref = "jda-dev" }
 logback-classic = { group = "ch.qos.logback", name = "logback-classic", version.ref = "logback" }
-dotenv = { group = "io.github.cdimascio", name = "dotenv-java", version.ref = "dotenv" }
 
 postgresql = { group = "org.postgresql", name = "postgresql", version.ref = "postgresql" }
 hikari = { group = "com.zaxxer", name = "HikariCP", version.ref = "hikari" }

@@ -29,7 +29,6 @@ dependencies {
     }
 
     implementation(libs.logback.classic)
-    implementation(libs.dotenv)
 
     implementation(libs.postgresql)
     implementation(libs.hikari)
