@@ -523,22 +523,6 @@ public class ConfigurationCommand {
     }
     
     private Container createCountingMenuContainer(ConfigurationMessage configurationMessage) {
-        EntitySelectMenu.Builder channelSelectMenuBuilder = EntitySelectMenu.create("config:cat_counting:channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
-            .setPlaceholder("Sélectionnez un salon de comptage")
-            .setChannelTypes(ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD);
-        if (configurationMessage.getConfigurationEntity().countingChannelId != null)
-            channelSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.channel(configurationMessage.getConfigurationEntity().countingChannelId));
-        
-        EntitySelectMenu channelSelectMenu = channelSelectMenuBuilder.build();
-        
-        EntitySelectMenu.Builder secondChannelSelectMenuBuilder = EntitySelectMenu.create("config:cat_counting:second_channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
-            .setPlaceholder("Sélectionnez un salon de comptage")
-            .setChannelTypes(ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD);
-        if (configurationMessage.getConfigurationEntity().countingSpecialChannelId != null)
-            secondChannelSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.channel(configurationMessage.getConfigurationEntity().countingSpecialChannelId));
-        
-        EntitySelectMenu secondCannelSelectMenu = secondChannelSelectMenuBuilder.build();
-        
         StringSelectMenu.Builder countingModeSelectMenuBuilder = StringSelectMenu.create("config:cat_counting:mode_select")
             .setPlaceholder("Sélectionnez un mode de comptage pour le salon de comptage spécial")
             .addOption("Comptage binaire", "binary", "Le salon de comptage compte uniquement en binaire (0 et 1).")
@@ -568,10 +552,12 @@ public class ConfigurationCommand {
                 "config:cat_counting:penalty:toggle", configurationMessage.getConfigurationEntity().countingPenaltyEnabled, !configurationMessage.getConfigurationEntity().countingEnabled),
             
             TextDisplay.of("### Salon de comptage\n-# Le salon où le comptage est actif."),
-            ActionRow.of(channelSelectMenu),
+            createChannelSelect("config:cat_counting:channel_select", "Sélectionnez un salon de comptage",
+                configurationMessage.getConfigurationEntity().countingSpecialChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
             
             TextDisplay.of("### Salon de comptage spécial\n-# Le salon où le comptage spécial est actif."),
-            ActionRow.of(secondCannelSelectMenu),
+            createChannelSelect("config:cat_counting:second_channel_select", "Sélectionnez un salon de comptage",
+                configurationMessage.getConfigurationEntity().countingSpecialChannelId, ChannelType.TEXT, ChannelType.GUILD_PUBLIC_THREAD),
             
             ActionRow.of(countingModeSelectMenu),
             
@@ -640,22 +626,6 @@ public class ConfigurationCommand {
     }
     
     private Container createModerationMenuContainer(ConfigurationMessage configurationMessage) {
-        EntitySelectMenu.Builder rulesChannelSelectMenuBuilder = EntitySelectMenu.create("config:cat_moderation:rules:channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
-            .setPlaceholder("Sélectionnez un salon pour envoyer les règles du serveur")
-            .setChannelTypes(ChannelType.TEXT);
-        if (configurationMessage.currentRulesChannelId != null)
-            rulesChannelSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.channel(configurationMessage.currentRulesChannelId));
-        
-        EntitySelectMenu rulesChannelSelectMenu = rulesChannelSelectMenuBuilder.build();
-        
-        EntitySelectMenu.Builder honeyPotChannelSelectMenuBuilder = EntitySelectMenu.create("config:cat_moderation:honey_pot:channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
-            .setPlaceholder("Sélectionnez un salon pour le \"pot de miel\"")
-            .setChannelTypes(ChannelType.TEXT);
-        if (configurationMessage.getConfigurationEntity().moderationHoneypotChannelId != null)
-            honeyPotChannelSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.channel(configurationMessage.getConfigurationEntity().moderationHoneypotChannelId));
-        
-        EntitySelectMenu honeyPoChannelSelectMenu = honeyPotChannelSelectMenuBuilder.build();
-        
         return Container.of(
             TextDisplay.of("# Configuration - Modération"),
             
@@ -669,7 +639,8 @@ public class ConfigurationCommand {
             
             TextDisplay.of("### Salon \"pot de miel\""),
             TextDisplay.of("-# Le salon \"pot de miel\""),
-            ActionRow.of(honeyPoChannelSelectMenu),
+            createChannelSelect("config:cat_moderation:honey_pot:channel_select", "Sélectionnez un salon pour le \"pot de miel\"",
+                configurationMessage.getConfigurationEntity().moderationHoneypotChannelId, ChannelType.TEXT),
             
             Section.of(
                 Button.primary("config:cat_moderation:edit_rules", "Modifier les règles du serveur"),
@@ -683,42 +654,14 @@ public class ConfigurationCommand {
                 TextDisplay.of("### Envoyer les règles du serveur"),
                 TextDisplay.of("-# Envoie les règles du serveur dans un salon spécifique, avec un bouton de vérification à la fin. Le salon est choisi lors de l'envoi des règles.")
             ),
-            ActionRow.of(rulesChannelSelectMenu),
+            createChannelSelect("config:cat_moderation:rules:channel_select", "Sélectionnez un salon pour envoyer les règles du serveur",
+                configurationMessage.currentRulesChannelId, ChannelType.TEXT),
             
             createBottomRow(configurationMessage)
         );
     }
     
     private Container createWelcomeMenuContainer(ConfigurationMessage configurationMessage) {
-        EntitySelectMenu.Builder channelSelectMenuBuilder = EntitySelectMenu.create("config:cat_welcome:channel_select", EntitySelectMenu.SelectTarget.CHANNEL)
-            .setPlaceholder("Sélectionnez un salon de bienvenue")
-            .setChannelTypes(ChannelType.TEXT);
-        if (configurationMessage.getConfigurationEntity().welcomeChannelId != null)
-            channelSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.channel(configurationMessage.getConfigurationEntity().welcomeChannelId));
-        
-        EntitySelectMenu channelSelectMenu = channelSelectMenuBuilder.build();
-        
-        EntitySelectMenu.Builder joinRoleSelectMenuBuilder = EntitySelectMenu.create("config:cat_welcome:join_role_select", EntitySelectMenu.SelectTarget.ROLE)
-            .setPlaceholder("Sélectionnez un rôle à attribuer aux nouveaux membres");
-        if (configurationMessage.getConfigurationEntity().joinRoleId != null)
-            joinRoleSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.role(configurationMessage.getConfigurationEntity().joinRoleId));
-        
-        EntitySelectMenu joinRoleSelectMenu = joinRoleSelectMenuBuilder.build();
-        
-        EntitySelectMenu.Builder joinBotRoleSelectMenuBuilder = EntitySelectMenu.create("config:cat_welcome:join_bot_role_select", EntitySelectMenu.SelectTarget.ROLE)
-            .setPlaceholder("Sélectionnez un rôle à attribuer aux nouveaux bots");
-        if (configurationMessage.getConfigurationEntity().joinRoleBotId != null)
-            joinBotRoleSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.role(configurationMessage.getConfigurationEntity().joinRoleBotId));
-        
-        EntitySelectMenu joinBotRoleSelectMenu = joinBotRoleSelectMenuBuilder.build();
-        
-        EntitySelectMenu.Builder verifiedRoleSelectMenuBuilder = EntitySelectMenu.create("config:cat_welcome:verified_role_select", EntitySelectMenu.SelectTarget.ROLE)
-            .setPlaceholder("Sélectionnez un rôle à attribuer aux membres vérifiés");
-        if (configurationMessage.getConfigurationEntity().roleVerifiedId != null)
-            verifiedRoleSelectMenuBuilder.setDefaultValues(EntitySelectMenu.DefaultValue.role(configurationMessage.getConfigurationEntity().roleVerifiedId));
-        
-        EntitySelectMenu verifiedRoleSelectMenu = verifiedRoleSelectMenuBuilder.build();
-        
         return Container.of(
             TextDisplay.of("# Configuration - Bienvenue"),
             
@@ -728,7 +671,8 @@ public class ConfigurationCommand {
             
             TextDisplay.of("### Salon de bienvenue"),
             TextDisplay.of("-# Le salon où les messages de bienvenue et de départ sont envoyés."),
-            ActionRow.of(channelSelectMenu),
+            createChannelSelect("config:cat_welcome:channel_select", "Sélectionnez un salon de bienvenue",
+                configurationMessage.getConfigurationEntity().welcomeChannelId, ChannelType.TEXT),
             
             createToggleSection("Image de bienvenue",
                 "Active ou désactive l'image de bienvenue (une image avec le nom du membre qui rejoint et le nombre de membres du serveur).",
@@ -747,11 +691,14 @@ public class ConfigurationCommand {
             TextDisplay.of("### Rôles de bienvenue"),
             TextDisplay.of("-# Les rôles à attribuer aux membres lorsqu'ils rejoignent le serveur."),
             TextDisplay.of("-# - Rôle à attribuer à tous les nouveaux membres."),
-            ActionRow.of(joinRoleSelectMenu),
+            createRoleSelect("config:cat_welcome:join_role_select", "Sélectionnez un rôle à attribuer aux nouveaux membres",
+                configurationMessage.getConfigurationEntity().joinRoleId),
             TextDisplay.of("-# - Rôle à attribuer aux nouveaux bots."),
-            ActionRow.of(joinBotRoleSelectMenu),
+            createRoleSelect("config:cat_welcome:join_bot_role_select", "Sélectionnez un rôle à attribuer aux nouveaux bots",
+                configurationMessage.getConfigurationEntity().joinRoleBotId),
             TextDisplay.of("-# - Rôle à attribuer aux membres vérifiés (après avoir passé la vérification)."),
-            ActionRow.of(verifiedRoleSelectMenu),
+            createRoleSelect("config:cat_welcome:verified_role_select", "Sélectionnez un rôle à attribuer aux membres vérifiés",
+                configurationMessage.getConfigurationEntity().roleVerifiedId),
             
             createBottomRow(configurationMessage)
         );
@@ -776,6 +723,21 @@ public class ConfigurationCommand {
             TextDisplay.of("### " + label),
             TextDisplay.of("-# " + description)
         );
+    }
+    
+    private ActionRow createChannelSelect(String id, String placeholder, Long selectedId, ChannelType... types) {
+        EntitySelectMenu.Builder menu = EntitySelectMenu.create(id, EntitySelectMenu.SelectTarget.CHANNEL)
+            .setPlaceholder(placeholder)
+            .setChannelTypes(types);
+        if (selectedId != null) menu.setDefaultValues(EntitySelectMenu.DefaultValue.channel(selectedId));
+        return ActionRow.of(menu.build());
+    }
+    
+    private ActionRow createRoleSelect(String id, String placeholder, Long selectedId) {
+        EntitySelectMenu.Builder menu = EntitySelectMenu.create(id, EntitySelectMenu.SelectTarget.ROLE)
+            .setPlaceholder(placeholder);
+        if (selectedId != null) menu.setDefaultValues(EntitySelectMenu.DefaultValue.role(selectedId));
+        return ActionRow.of(menu.build());
     }
     
     private Modal createEditModal(String id, String title, String description, String inputTitle, String inputPlaceholder, String inputValue) { return createEditModal(id, title, description, inputTitle, inputPlaceholder, inputValue, 2000); }
