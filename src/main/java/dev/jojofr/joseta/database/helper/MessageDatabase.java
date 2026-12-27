@@ -66,11 +66,7 @@ public class MessageDatabase {
         return channel.getIterableHistory().cache(false).forEachAsync(message -> {
             if (botLastOnline != null && message.getTimeCreated().toInstant().isBefore(botLastOnline)) return false;
             
-            MessageEntity entity = buildMessageEntity(message, false);
-            
-            if (!message.getAuthor().isBot() && !message.getAuthor().isSystem()) entity.markovContent = cleanContent(message.getContentRaw());
-            
-            buffer.add(entity);
+            buffer.add(buildMessageEntity(message));
             for (Message.Attachment attachment : message.getAttachments()) {
                 MessageAttachmentEntity attachmentEntity = new MessageAttachmentEntity(message.getIdLong(), attachment);
                 attachmentBuffer.add(attachmentEntity);
@@ -166,8 +162,9 @@ public class MessageDatabase {
             attachmentEntities.add(attachmentEntity);
         }
         
+        String markovContent = isMarkovEligible(message, BotCache.getGuildConfiguration(message.getGuild().getIdLong()).markovBlacklistIds) ? cleanContent(message.getContentRaw()) : null;
         Database.useHandleAsync(handle -> {
-            handle.attach(MessageDao.class).setContents(message.getIdLong(), message.getContentRaw(), cleanContent(message.getContentRaw()));
+            handle.attach(MessageDao.class).setContents(message.getIdLong(), message.getContentRaw(), markovContent);
             
             MessageAttachmentDao attachmentDao = handle.attach(MessageAttachmentDao.class);
             attachmentDao.deleteByMessageId(message.getIdLong());
@@ -196,7 +193,7 @@ public class MessageDatabase {
             Set<Long> markovBlacklist = BotCache.getGuildConfiguration(guildId).markovBlacklistIds;
             Log.debug("Updating Markov eligibility for guild: {} (ID: {})", guild.getName(), guildId);
             
-            int updatedCount = Database.withHandle(handle -> {
+            int updatedCount = Database.inTransaction(handle -> {
                 MessageDao messageDao = handle.attach(MessageDao.class);
                 
                 PreparedBatch batch = handle.prepareBatch("UPDATE messages SET markov_content = :markovContent WHERE id = :id");
@@ -227,6 +224,9 @@ public class MessageDatabase {
             });
             
             Log.debug("Finished update. Updated {} messages for guild: {}", updatedCount, guild.getName());
+        }).exceptionally(throwable -> {
+            Log.err("Failed to update the Markov eligibility of guild ID: {}", throwable, guildId);
+            return null;
         });
     }
     
@@ -268,12 +268,11 @@ public class MessageDatabase {
         return latestMessageId != 0 && !TimeUtil.getTimeCreated(latestMessageId).toInstant().isBefore(since);
     }
     
-    private static MessageEntity buildMessageEntity(Message message) { return buildMessageEntity(message, true); }
-    private static MessageEntity buildMessageEntity(Message message, boolean checkMarkov) {
+    private static MessageEntity buildMessageEntity(Message message) {
         String content = message.getContentRaw();
         
         String markovContent = null;
-        if (checkMarkov && isMarkovEligible(message, BotCache.getGuildConfiguration(message.getGuild().getIdLong()).markovBlacklistIds))
+        if (isMarkovEligible(message, BotCache.getGuildConfiguration(message.getGuild().getIdLong()).markovBlacklistIds))
             markovContent = cleanContent(content);
         
         return new MessageEntity(

@@ -6,6 +6,7 @@ import org.jdbi.v3.sqlobject.config.RegisterConstructorMapper;
 import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
 import org.jdbi.v3.sqlobject.customizer.BindFields;
 import org.jdbi.v3.sqlobject.customizer.BindList;
+import org.jdbi.v3.sqlobject.customizer.FetchSize;
 import org.jdbi.v3.sqlobject.statement.SqlBatch;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
@@ -46,6 +47,7 @@ public interface MessageDao {
     
     @SqlQuery("SELECT * FROM messages WHERE guild_id = :guildId")
     @RegisterFieldMapper(value = MessageEntity.class)
+    @FetchSize(500)
     Stream<MessageEntity> getByGuildId(long guildId);
     
     @SqlQuery("""
