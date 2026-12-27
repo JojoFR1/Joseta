@@ -107,8 +107,8 @@ public interface MessageDao {
     """)
     void setContents(long id, String content, String markovContent);
     
-    @SqlUpdate("DELETE FROM messages WHERE id = :id")
-    void delete(long id);
+    @SqlUpdate("DELETE FROM messages WHERE id = ANY(:ids)")
+    void deleteAll(long[] ids);
     @SqlUpdate("DELETE FROM messages WHERE guild_id = :guildId AND author_id = :authordId")
     void deleteByAuthorId(long guildId, long authordId);
     @SqlUpdate("DELETE FROM messages WHERE channel_id = :channelId")

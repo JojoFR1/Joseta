@@ -70,17 +70,17 @@ public class MessageEvents {
     
     @EventHandler
     public void onMessageDelete(MessageDeleteEvent event) {
-        MessageDatabase.deleteMessage(event.getMessageIdLong());
+        MessageDatabase.deleteMessages(event.getMessageIdLong());
     }
     
     @EventHandler
     public void onMessageBulkDelete(MessageBulkDeleteEvent event) {
-        for (String messageId : event.getMessageIds())
-            MessageDatabase.deleteMessage(Long.parseLong(messageId));
+        MessageDatabase.deleteMessages(event.getMessageIds().stream().mapToLong(Long::parseLong).toArray());
     }
     
     @EventHandler
     public void onChannelDelete(ChannelDeleteEvent event) {
-        Database.useExtension(MessageDao.class, dao -> dao.deleteByChannelId(event.getChannel().getIdLong()));
+        long channelId = event.getChannel().getIdLong();
+        Database.queueMessageWrite("delete the messages of a channel", handle -> handle.attach(MessageDao.class).deleteByChannelId(channelId));
     }
 }

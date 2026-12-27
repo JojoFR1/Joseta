@@ -67,10 +67,7 @@ public class MessageDatabase {
             if (botLastOnline != null && message.getTimeCreated().toInstant().isBefore(botLastOnline)) return false;
             
             buffer.add(buildMessageEntity(message));
-            for (Message.Attachment attachment : message.getAttachments()) {
-                MessageAttachmentEntity attachmentEntity = new MessageAttachmentEntity(message.getIdLong(), attachment);
-                attachmentBuffer.add(attachmentEntity);
-            }
+            attachmentBuffer.addAll(buildAttachmentEntities(message));
             
             count.incrementAndGet();
             
@@ -134,55 +131,38 @@ public class MessageDatabase {
     public static void addNewMessage(Message message) {
         MessageEntity messageEntity = buildMessageEntity(message);
         
-        if (message.getAttachments().isEmpty()) {
-            Database.useExtension(MessageDao.class, dao -> dao.upsert(messageEntity));
-            return;
-        }
-        
-        List<MessageAttachmentEntity> attachmentEntities = new ArrayList<>(message.getAttachments().size());
-        for (Message.Attachment attachment : message.getAttachments()) {
-            MessageAttachmentEntity attachmentEntity = new MessageAttachmentEntity(message.getIdLong(), attachment);
-            attachmentEntities.add(attachmentEntity);
-        }
-        
-        Database.useTransactionAsync(handle -> {
-            handle.attach(MessageDao.class).upsert(messageEntity);
-            handle.attach(MessageAttachmentDao.class).upsertAll(attachmentEntities);
-        }).exceptionally(throwable -> {
-            Log.err("Failed to add new message to database.", throwable);
-            return null;
+        List<MessageAttachmentEntity> attachmentEntities = buildAttachmentEntities(message);
+        Database.queueMessageWrite("add a message", handle -> {
+            if (attachmentEntities.isEmpty()) handle.attach(MessageDao.class).upsert(messageEntity);
+            else handle.useTransaction(transaction -> {
+                transaction.attach(MessageDao.class).upsert(messageEntity);
+                transaction.attach(MessageAttachmentDao.class).upsertAll(attachmentEntities);
+            });
         });
     }
     
     public static void updateMessage(Message message) {
         // Attachment can be updated/removed individually on a message
-        List<MessageAttachmentEntity> attachmentEntities = new ArrayList<>(message.getAttachments().size());
-        for (Message.Attachment attachment : message.getAttachments()) {
-            MessageAttachmentEntity attachmentEntity = new MessageAttachmentEntity(message.getIdLong(), attachment);
-            attachmentEntities.add(attachmentEntity);
-        }
+        List<MessageAttachmentEntity> attachmentEntities = buildAttachmentEntities(message);
         
         String markovContent = isMarkovEligible(message, BotCache.getGuildConfiguration(message.getGuild().getIdLong()).markovBlacklistIds) ? cleanContent(message.getContentRaw()) : null;
-        Database.useHandleAsync(handle -> {
-            handle.attach(MessageDao.class).setContents(message.getIdLong(), message.getContentRaw(), markovContent);
+        Database.queueMessageWrite("update a message", handle -> handle.useTransaction(transaction -> {
+            transaction.attach(MessageDao.class).setContents(message.getIdLong(), message.getContentRaw(), markovContent);
             
-            MessageAttachmentDao attachmentDao = handle.attach(MessageAttachmentDao.class);
+            MessageAttachmentDao attachmentDao = transaction.attach(MessageAttachmentDao.class);
             attachmentDao.deleteByMessageId(message.getIdLong());
-            attachmentDao.upsertAll(attachmentEntities);
-        }).exceptionally(throwable -> {
-            Log.err("Failed to update message in database.", throwable);
-            return null;
-        });
+            if (!attachmentEntities.isEmpty()) attachmentDao.upsertAll(attachmentEntities);
+        }));
     }
     
-    public static void deleteMessage(long messageId) {
-        Database.useHandleAsync(handle -> {
-            handle.attach(MessageDao.class).delete(messageId);
-            handle.attach(MessageAttachmentDao.class).deleteByMessageId(messageId);
-        }).exceptionally(throwable -> {
-            Log.err("Failed to delete message from database.", throwable);
-            return null;
-        });
+    private static List<MessageAttachmentEntity> buildAttachmentEntities(Message message) {
+        return message.getAttachments().stream()
+            .map(attachment -> new MessageAttachmentEntity(message.getIdLong(), attachment))
+            .toList();
+    }
+    
+    public static void deleteMessages(long... messageIds) {
+        Database.queueMessageWrite("delete messages", handle -> handle.attach(MessageDao.class).deleteAll(messageIds));
     }
     
     public static void updateMarkovEligibility(long guildId) {

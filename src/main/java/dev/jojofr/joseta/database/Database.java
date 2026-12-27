@@ -29,6 +29,7 @@ public class Database {
     
     private static ExecutorService executorService;
     private static JdbiExecutor executor;
+    private static ExecutorService messageWriter;
     
     public static boolean initialize(String user, String password, String host, String port, String database) {
         if (user == null || user.isBlank()) {
@@ -53,8 +54,8 @@ public class Database {
         config.setJdbcUrl(url);
         config.setUsername(user);
         config.setPassword(password);
-        config.setMaximumPoolSize(10);
-        config.setMinimumIdle(2);
+        config.setMaximumPoolSize(6);
+        config.setMinimumIdle(1);
         config.setConnectionTimeout(10_000);
         config.setIdleTimeout(600_000);
         config.setMaxLifetime(1_800_000);
@@ -105,8 +106,9 @@ public class Database {
                 }
             });
             
-            executorService = Executors.newFixedThreadPool(8);
+            executorService = Executors.newFixedThreadPool(4);
             executor = JdbiExecutor.create(jdbi, executorService);
+            messageWriter = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("MessageWriter").factory());
             
             return true;
         } catch (Exception e) {
@@ -116,6 +118,7 @@ public class Database {
     }
     
     public static void close() {
+        if (messageWriter != null) messageWriter.close();
         if (executorService != null) executorService.close();
         if (dataSource != null) dataSource.close();
     }
@@ -128,6 +131,13 @@ public class Database {
     public static JdbiExecutor getExecutor() {
         if (executor == null) throw new IllegalStateException("The database is not initialized. Call Database.initialize(...) first.");
         return executor;
+    }
+    
+    public static void queueMessageWrite(String action, HandleConsumer<RuntimeException> callback) {
+        messageWriter.execute(() -> {
+            try { getJdbi().useHandle(callback); }
+            catch (RuntimeException e) { Log.err("Failed to {} in the database.", e, action); }
+        });
     }
     
     public static <R, E> R withExtension(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
