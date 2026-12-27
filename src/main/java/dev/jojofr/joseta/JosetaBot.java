@@ -28,7 +28,7 @@ import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 
 public class JosetaBot {
-    private static JDA botInstance;
+    private static volatile JDA botInstance;
     public static JDA get() { return botInstance; }
     
     public static boolean debug = false;
@@ -54,16 +54,13 @@ public class JosetaBot {
             System.exit(1);
         }
         
-        JDABuilder builder = JDABuilder.createLight(env.get("TOKEN"))
-            .enableIntents(
+        JDABuilder builder = JDABuilder.createLight(env.get("TOKEN"),
                 GatewayIntent.GUILD_MESSAGES,
                 GatewayIntent.GUILD_MEMBERS,
                 GatewayIntent.GUILD_MODERATION,
                 GatewayIntent.GUILD_VOICE_STATES,
                 GatewayIntent.MESSAGE_CONTENT
-            ).enableCache(
-                CacheFlag.VOICE_STATE
-            )
+            ).enableCache(CacheFlag.VOICE_STATE)
             .setMemberCachePolicy(MemberCachePolicy.ALL)
             .setChunkingFilter(ChunkingFilter.ALL)
             .setHttpClientBuilder(new OkHttpClient.Builder().connectionPool(new ConnectionPool(2, 5, TimeUnit.MINUTES)))

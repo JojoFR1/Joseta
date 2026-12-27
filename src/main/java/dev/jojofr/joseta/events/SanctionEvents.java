@@ -42,7 +42,7 @@ public class SanctionEvents {
         if (member == null) return;
         User user = member.getUser();
         String reason = entry.getReason() == null ? "Aucun motif fourni." : entry.getReason();
-        ModerationCommands.PendingSanction pending = ModerationCommands.pendingSanctions.get(user.getIdLong() + ":timeout");
+        ModerationCommands.PendingSanction pending = ModerationCommands.pendingSanctions.remove(user.getIdLong() + ":timeout");
         long moderatorId = pending != null ? pending.moderatorId() : entry.getUserIdLong();
         long timeOutEnd = OffsetDateTime.parse(timeOutEndDate).toInstant().getEpochSecond();
         
@@ -97,7 +97,7 @@ public class SanctionEvents {
                 ModerationCommands.PendingSanction pending = ModerationCommands.pendingSanctions.remove(event.getUser().getIdLong() + ":ban");
                 long moderatorId = pending != null ? pending.moderatorId() : entry.getUserIdLong();
                 long duration = pending != null ? pending.durationSeconds() : -1;
-                String expiration = duration > 0 ? "Cette sanction expirera dans: " + DiscordTimestamp.from(duration).relative() + "." : "Cette sanction n'expirera pas automatiquement.";
+                String expiration = duration > 0 ? "Cette sanction expirera dans: " + DiscordTimestamp.now(duration).relative() + "." : "Cette sanction n'expirera pas automatiquement.";
                 
                 event.getUser().openPrivateChannel().queue(
                     channel -> channel.sendMessage(
