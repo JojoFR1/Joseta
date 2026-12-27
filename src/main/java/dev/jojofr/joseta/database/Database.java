@@ -3,6 +3,7 @@ package dev.jojofr.joseta.database;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import dev.jojofr.joseta.database.daos.MarkovBlacklistDao;
+import dev.jojofr.joseta.database.entities.LeaderboardEntry;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.utils.Log;
 import org.flywaydb.core.Flyway;
@@ -15,9 +16,11 @@ import org.jdbi.v3.core.async.JdbiExecutor;
 import org.jdbi.v3.core.config.ConfigRegistry;
 import org.jdbi.v3.core.extension.ExtensionCallback;
 import org.jdbi.v3.core.extension.ExtensionConsumer;
+import org.jdbi.v3.core.mapper.reflect.ConstructorMapper;
 import org.jdbi.v3.postgres.PostgresPlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 
+import javax.sql.DataSource;
 import java.sql.Types;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
@@ -64,47 +67,7 @@ public class Database {
         try {
             dataSource = new HikariDataSource(config);
             
-            Flyway.configure()
-                .dataSource(dataSource)
-                .locations("classpath:database")
-                .validateMigrationNaming(true)
-                .loggers("slf4j")
-                .load()
-                .migrate();
-            
-            jdbi = Jdbi.create(dataSource);
-            jdbi.installPlugin(new SqlObjectPlugin()).installPlugin (new PostgresPlugin());
-            
-            jdbi.registerColumnMapper(SanctionEntity.SanctionType.class, (rs, col, ctx) -> {
-                String value = rs.getString(col);
-                if (value == null) return null;
-                
-                return switch (value.charAt(0)) {
-                    case 'W' -> SanctionEntity.SanctionType.WARN;
-                    case 'T' -> SanctionEntity.SanctionType.TIMEOUT;
-                    case 'K' -> SanctionEntity.SanctionType.KICK;
-                    case 'B' -> SanctionEntity.SanctionType.BAN;
-                    default -> throw new IllegalArgumentException("Unknown SanctionType code: " + value);
-                };
-            });
-            jdbi.registerColumnMapper(MarkovBlacklistDao.EntityType.class, (rs, col, ctx) -> {
-                String value = rs.getString(col);
-                if (value == null) return null;
-                
-                return MarkovBlacklistDao.EntityType.valueOf(value);
-            });
-            jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {
-                @Override
-                protected Argument build(SanctionEntity.SanctionType value, ConfigRegistry config) {
-                    return (position, statement, ctx) -> statement.setString(position, String.valueOf(value.code));
-                }
-            });
-            jdbi.registerArgument(new AbstractArgumentFactory<MarkovBlacklistDao.EntityType>(Types.VARCHAR) {
-                @Override
-                protected Argument build(MarkovBlacklistDao.EntityType value, ConfigRegistry config) {
-                    return (position, statement, ctx) -> statement.setString(position, value.name());
-                }
-            });
+            jdbi = connect(dataSource);
             
             executorService = Executors.newFixedThreadPool(4);
             executor = JdbiExecutor.create(jdbi, executorService);
@@ -115,6 +78,31 @@ public class Database {
             Log.err("Database initialization failed.", e);
             return false;
         }
+    }
+    
+    static Jdbi connect(DataSource dataSource) {
+        Flyway.configure()
+            .dataSource(dataSource)
+            .locations("classpath:database")
+            .validateMigrationNaming(true)
+            .loggers("slf4j")
+            .load()
+            .migrate();
+        
+        Jdbi jdbi = Jdbi.create(dataSource);
+        jdbi.installPlugin(new SqlObjectPlugin()).installPlugin(new PostgresPlugin());
+        
+        jdbi.registerRowMapper(ConstructorMapper.factory(LeaderboardEntry.class));
+        
+        jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {
+            @Override
+            protected Argument build(SanctionEntity.SanctionType value, ConfigRegistry config) {
+                return (position, statement, ctx) -> statement.setString(position, String.valueOf(value.code));
+            }
+        });
+        jdbi.registerColumnMapper(SanctionEntity.SanctionType.class, (rs, column, ctx) -> SanctionEntity.SanctionType.fromCode(rs.getString(column)));
+        
+        return jdbi;
     }
     
     public static void close() {

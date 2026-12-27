@@ -41,6 +41,16 @@ public class SanctionEntity {
             this.code = code;
         }
         
+        public static SanctionType fromCode(String code) {
+            return switch (code) {
+                case "W" -> WARN;
+                case "T" -> TIMEOUT;
+                case "K" -> KICK;
+                case "B" -> BAN;
+                default -> throw new IllegalArgumentException("Invalid sanction type code: " + code);
+            };
+        }
+        
         @Override
         public String toString() {
             return switch (this) {

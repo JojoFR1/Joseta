@@ -12,11 +12,13 @@ import org.jdbi.v3.core.Jdbi;
 import org.jdbi.v3.core.argument.AbstractArgumentFactory;
 import org.jdbi.v3.core.argument.Argument;
 import org.jdbi.v3.core.config.ConfigRegistry;
+import org.jdbi.v3.core.mapper.reflect.ReflectionMappers;
 import org.jdbi.v3.postgres.PostgresPlugin;
 import org.jdbi.v3.sqlobject.SqlObjectPlugin;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.postgresql.ds.PGSimpleDataSource;
 
 import java.lang.reflect.Field;
 import java.sql.Types;
@@ -55,48 +57,13 @@ public abstract class AbstractDaoTest<E, D> {
         
         SharedPostgresContainer postgres = SharedPostgresContainer.getInstance();
         
-        Flyway.configure()
-            .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
-            .locations("classpath:database")
-            .validateMigrationNaming(true)
-            .loggers("slf4j")
-            .load()
-            .migrate();
+        PGSimpleDataSource dataSource = new PGSimpleDataSource();
+        dataSource.setURL(postgres.getJdbcUrl());
+        dataSource.setUser(postgres.getUsername());
+        dataSource.setPassword(postgres.getPassword());
         
-        jdbi = Jdbi.create(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
-        jdbi.installPlugin(new SqlObjectPlugin());
-        jdbi.installPlugin(new PostgresPlugin());
-        
-        jdbi.registerColumnMapper(SanctionEntity.SanctionType.class, (rs, col, ctx) -> {
-            String value = rs.getString(col);
-            if (value == null) return null;
-            
-            return switch (value.charAt(0)) {
-                case 'W' -> SanctionEntity.SanctionType.WARN;
-                case 'T' -> SanctionEntity.SanctionType.TIMEOUT;
-                case 'K' -> SanctionEntity.SanctionType.KICK;
-                case 'B' -> SanctionEntity.SanctionType.BAN;
-                default -> throw new IllegalArgumentException("Unknown SanctionType code: " + value);
-            };
-        });
-        jdbi.registerColumnMapper(MarkovBlacklistDao.EntityType.class, (rs, col, ctx) -> {
-            String value = rs.getString(col);
-            if (value == null) return null;
-            
-            return MarkovBlacklistDao.EntityType.valueOf(value);
-        });
-        jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {
-            @Override
-            protected Argument build(SanctionEntity.SanctionType value, ConfigRegistry config) {
-                return (position, statement, ctx) -> statement.setString(position, String.valueOf(value.code));
-            }
-        });
-        jdbi.registerArgument(new AbstractArgumentFactory<MarkovBlacklistDao.EntityType>(Types.VARCHAR) {
-            @Override
-            protected Argument build(MarkovBlacklistDao.EntityType value, ConfigRegistry config) {
-                return (position, statement, ctx) -> statement.setString(position, value.name());
-            }
-        });
+        jdbi = Database.connect(dataSource);
+        jdbi.getConfig(ReflectionMappers.class).setStrictMatching(true);
         
         jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(1L, "Guild", "url", 100L)));
         jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(2L, "dluiG", "lru", 200L)));

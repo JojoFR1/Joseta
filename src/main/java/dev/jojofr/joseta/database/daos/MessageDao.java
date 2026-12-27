@@ -86,7 +86,6 @@ public interface MessageDao {
     int getGuildMessageCountExcludingChannels(long guildId, @BindList("excludedChannelIds") long[] excludedChannelIds);
     
     @SqlQuery("SELECT author_id as id, COUNT(*) AS count FROM messages WHERE guild_id = :guildId AND channel_id NOT IN (<excludedChannelIds>) GROUP BY author_id ORDER BY count DESC LIMIT :limit OFFSET :offset")
-    @RegisterConstructorMapper(value = LeaderboardEntry.class)
     List<LeaderboardEntry> getMessageLeaderboard(long guildId, int limit, int offset, @BindList("excludedChannelIds") long[] excludedChannelIds);
     
     @SqlQuery("SELECT COUNT(DISTINCT author_id) FROM messages WHERE guild_id = :guildId AND channel_id NOT IN (<excludedChannelIds>)")
