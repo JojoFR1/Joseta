@@ -11,7 +11,7 @@ public class TimeUtils {
     private static final long SECONDS_IN_MONTH = 30L * SECONDS_IN_DAY;
     private static final long SECONDS_IN_YEAR = 365L * SECONDS_IN_DAY;
     
-    private static final Pattern TIME_PATTERN = Pattern.compile("(\\d+)([smhdjwSMYA])");
+    private static final Pattern TIME_PATTERN = Pattern.compile("(\\d+)([smhdjwaySMHDJWAY])");
     
     /**
      * Converts a duration in seconds to a formatted human-readable string.
