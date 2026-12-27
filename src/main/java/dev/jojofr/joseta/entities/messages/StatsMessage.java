@@ -47,8 +47,7 @@ public class StatsMessage {
     public static CompletableFuture<StatsMessage> createAsync(long guildId, User user, long botId) {
         StatsMessage message = new StatsMessage(guildId, user, botId);
         
-        ConfigurationEntity config = BotCache.getConfiguration(guildId);
-        long[] excludedChannels = { config.countingChannelId, config.countingSpecialChannelId, 1534307776963022848L };
+        long[] excludedChannels = BotCache.getStatsExcludedChannelIds(guildId);
         
         CompletableFuture<Color> colorFuture = user.retrieveProfile().submit().thenApply(User.Profile::getAccentColor);
         
@@ -60,7 +59,7 @@ public class StatsMessage {
             MessageDao messageDao = handle.attach(MessageDao.class);
             message.messageCount = messageDao.getMemberMessageCountExcludingChannels(message.userId, guildId, excludedChannels);
             
-            message.lastMessagePage = (messageDao.getAmountOfMembersWithMessages(guildId) - 1) / 10;
+            message.lastMessagePage = (messageDao.getAmountOfMembersWithMessages(guildId, excludedChannels) - 1) / 10;
             
             message.lastCountingPage = (userDao.getMemberCountWithCountingSuccessInGuild(guildId) - 1) / 10;
             message.lastCountingSpecialPage = (userDao.getMemberCountWithCountingSpecialSuccessInGuild(guildId) - 1) / 10;

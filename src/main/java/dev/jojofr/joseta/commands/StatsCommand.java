@@ -130,6 +130,7 @@ public class StatsCommand {
                             .build()
                 )).build();
                 event.replyModal(pageModal).queue();
+                return;
             }
             case "next" -> statsMessage.nextPage();
             case "last" -> statsMessage.currentPage = statsMessage.getLastPage();

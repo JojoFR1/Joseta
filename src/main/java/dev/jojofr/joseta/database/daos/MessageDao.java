@@ -89,8 +89,8 @@ public interface MessageDao {
     @RegisterConstructorMapper(value = LeaderboardEntry.class)
     List<LeaderboardEntry> getMessageLeaderboard(long guildId, int limit, int offset, @BindList("excludedChannelIds") long[] excludedChannelIds);
     
-    @SqlQuery("SELECT COUNT(DISTINCT author_id) FROM messages WHERE guild_id = :guildId")
-    int getAmountOfMembersWithMessages(long guildId);
+    @SqlQuery("SELECT COUNT(DISTINCT author_id) FROM messages WHERE guild_id = :guildId AND channel_id NOT IN (<excludedChannelIds>)")
+    int getAmountOfMembersWithMessages(long guildId, @BindList("excludedChannelIds") long[] excludedChannelIds);
     
     @SqlUpdate("UPDATE messages SET markov_content = NULL WHERE author_id = :authorId AND guild_id = :guildId")
     void clearMarkovContent(long authorId, long guildId);

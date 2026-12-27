@@ -35,8 +35,7 @@ public class GuildStatsCache {
     public List<LeaderboardEntry> getMessageLeaderboard(int start, int end) {
         if (messageLeaderboard.size() < 10) return messageLeaderboard;
         if (end > messageLeaderboard.size()) {
-            ConfigurationEntity config = BotCache.getConfiguration(guildId);
-            long[] excludedChannels = { config.countingChannelId, config.countingSpecialChannelId, 1534307776963022848L };
+            long[] excludedChannels = BotCache.getStatsExcludedChannelIds(guildId);
             
             int offset = messageLeaderboard.size();
             int limit = 50;

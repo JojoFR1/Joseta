@@ -14,7 +14,9 @@ import net.dv8tion.jda.api.entities.emoji.Emoji;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 
 public class BotCache {
     private static final ConcurrentHashMap<Long, GuildConfiguration> guildConfigurations = new ConcurrentHashMap<>();
@@ -53,11 +55,20 @@ public class BotCache {
     public static void putGuildConfiguration(long guildId, GuildConfiguration guildConfig) { guildConfigurations.put(guildId, guildConfig); }
     public static void removeGuildConfiguration(long guildId) { guildConfigurations.remove(guildId); }
     
+    private static final long EXTRA_EXCLUDED_CHANNEL_ID = 1534307776963022848L;
+    
+    public static long[] getStatsExcludedChannelIds(long guildId) {
+        ConfigurationEntity config = getConfiguration(guildId);
+        return Stream.of(config.countingChannelId, config.countingSpecialChannelId, EXTRA_EXCLUDED_CHANNEL_ID)
+             .filter(Objects::nonNull)
+             .mapToLong(Long::longValue)
+             .toArray();
+    }
+    
     public static GuildStatsCache getGuildStatsCache(long guildId) {
         return guildStatsCaches.computeIfAbsent(guildId, id ->
             Database.withHandle(handle -> {
-                ConfigurationEntity config = getConfiguration(guildId);
-                long[] excludedChannels = { config.countingChannelId, config.countingSpecialChannelId, 1534307776963022848L };
+                long[] excludedChannels = getStatsExcludedChannelIds(id);
                 
                 int totalMessages = handle.attach(MessageDao.class).getGuildMessageCountExcludingChannels(guildId, excludedChannels);
                 long totalVoiceTime = handle.attach(UserDao.class).getTotalTimeVoice(guildId);
