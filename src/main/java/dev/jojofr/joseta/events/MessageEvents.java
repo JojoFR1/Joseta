@@ -83,6 +83,6 @@ public class MessageEvents {
     @EventHandler
     public void onChannelDelete(ChannelDeleteEvent event) {
         long channelId = event.getChannel().getIdLong();
-        Database.queueMessageWrite("delete the messages of a channel", handle -> handle.attach(MessageDao.class).deleteByChannelId(channelId));
+        Database.queueMessageWrite("delete the messages of a channel", () -> Database.messages().deleteByChannelId(channelId));
     }
 }

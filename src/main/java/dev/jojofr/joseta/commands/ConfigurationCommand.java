@@ -94,27 +94,18 @@ public class ConfigurationCommand {
             return;
         };
         
-        Database.useHandle(handle -> {
-            ConfigurationDao configurationDao = handle.attach(ConfigurationDao.class);
+        Database.useTransaction(() -> {
+            Database.configurations().upsert(configurationMessage.guildConfiguration.configuration);
             
             if (configurationMessage.hasMarkovBlacklistChanged) {
-                MarkovBlacklistDao markovBlacklistDao = handle.attach(MarkovBlacklistDao.class);
-                
                 long guildId = configurationMessage.guildConfiguration.configuration.guildId;
                 
-                markovBlacklistDao.clearByType(guildId, MarkovBlacklistDao.EntityType.USER);
-                markovBlacklistDao.addAll(guildId, MarkovBlacklistDao.EntityType.USER, configurationMessage.pendingMarkovUserBlacklist);
+                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.USER, configurationMessage.pendingMarkovUserBlacklist);
+                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.ROLE, configurationMessage.pendingMarkovRoleBlacklist);
+                Database.markovBlacklist().replaceAll(guildId, MarkovBlacklistDao.EntityType.CHANNEL, configurationMessage.pendingMarkovChannelBlacklist);
                 
-                markovBlacklistDao.clearByType(guildId, MarkovBlacklistDao.EntityType.ROLE);
-                markovBlacklistDao.addAll(guildId, MarkovBlacklistDao.EntityType.ROLE, configurationMessage.pendingMarkovRoleBlacklist);
-                
-                markovBlacklistDao.clearByType(guildId, MarkovBlacklistDao.EntityType.CHANNEL);
-                markovBlacklistDao.addAll(guildId, MarkovBlacklistDao.EntityType.CHANNEL, configurationMessage.pendingMarkovChannelBlacklist);
-                
-                configurationMessage.guildConfiguration.markovBlacklistIds = markovBlacklistDao.getAllIds(guildId);
+                configurationMessage.guildConfiguration.markovBlacklistIds = Database.markovBlacklist().getAllIds(guildId);
             }
-            
-            configurationDao.upsert(configurationMessage.guildConfiguration.configuration);
         });
         
         BotCache.putGuildConfiguration(configurationMessage.guildConfiguration.configuration.guildId, configurationMessage.guildConfiguration);

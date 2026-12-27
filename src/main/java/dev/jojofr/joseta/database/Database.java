@@ -25,13 +25,13 @@ import java.sql.Types;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 
 public class Database {
     private static HikariDataSource dataSource;
     private static Jdbi jdbi;
     
-    private static ExecutorService executorService;
-    private static JdbiExecutor executor;
+    private static ExecutorService executor;
     private static ExecutorService messageWriter;
     
     private static BotDao bot;
@@ -89,8 +89,7 @@ public class Database {
             messages = jdbi.onDemand(MessageDao.class);
             messageAttachments = jdbi.onDemand(MessageAttachmentDao.class);
             
-            executorService = Executors.newFixedThreadPool(4);
-            executor = JdbiExecutor.create(jdbi, executorService);
+            executor = Executors.newFixedThreadPool(4);
             messageWriter = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("MessageWriter").factory());
             
             return true;
@@ -127,25 +126,8 @@ public class Database {
     
     public static void close() {
         if (messageWriter != null) messageWriter.close();
-        if (executorService != null) executorService.close();
+        if (executor != null) executor.close();
         if (dataSource != null) dataSource.close();
-    }
-    
-    public static Jdbi getJdbi() {
-        if (jdbi == null) throw new IllegalStateException("The database is not initialized. Call Database.initialize(...) first.");
-        return jdbi;
-    }
-    
-    public static JdbiExecutor getExecutor() {
-        if (executor == null) throw new IllegalStateException("The database is not initialized. Call Database.initialize(...) first.");
-        return executor;
-    }
-    
-    public static void queueMessageWrite(String action, HandleConsumer<RuntimeException> callback) {
-        messageWriter.execute(() -> {
-            try { getJdbi().useHandle(callback); }
-            catch (RuntimeException e) { Log.err("Failed to {} in the database.", e, action); }
-        });
     }
     
     public static BotDao bot() { return bot; }
@@ -158,43 +140,34 @@ public class Database {
     public static MessageDao messages() { return messages; }
     public static MessageAttachmentDao messageAttachments() { return messageAttachments; }
     
-    public static <R, E> CompletionStage<R> withExtensionAsync(Class<E> extensionType, ExtensionCallback<R, E, RuntimeException> callback) {
-        return getExecutor().withExtension(extensionType, callback);
-    }
+    /**
+     * Runs several DAO calls in one transaction, either all of them are saved, or none.
+     * <p>
+     * JDBI ties the transaction to the current thread, so every DAO called in the task joins it. A call made from
+     * another thread ({@link #runAsync}, or a JDA {@code queue()} callback) does not.
+     */
+    public static void useTransaction(Runnable task) { jdbi.useTransaction(handle -> task.run()); }
     
-    public static <E> CompletionStage<Void> useExtensionAsync(Class<E> extensionType, ExtensionConsumer<E, RuntimeException> callback) {
-        return getExecutor().useExtension(extensionType, callback);
-    }
+    /** Same as {@link #useTransaction(Runnable)}, but returns a value. */
+    public static <R> R inTransaction(Supplier<R> task) { return jdbi.inTransaction(handle -> task.get()); }
     
-    public static <R> R withHandle(HandleCallback<R, RuntimeException> callback) {
-        return getJdbi().withHandle(callback);
-    }
+    /** The threads for the database work that must not block the caller. For a task without a result, prefer {@link #runAsync}. */
+    public static ExecutorService getExecutor() { return executor; }
     
-    public static <R> CompletionStage<R> withHandleAsync(HandleCallback<R, RuntimeException> callback) {
-        return getExecutor().withHandle(callback);
-    }
+    /**
+     * Runs a task in the background, and logs its failure.
+     *
+     * @param action What the task does, for the log if it fails (e.g. "add voice time")
+     */
+    public static void runAsync(String action, Runnable task) { execute(executor, action, task); }
     
-    public static void useHandle(HandleConsumer<RuntimeException> callback) {
-        getJdbi().useHandle(callback);
-    }
+    /** Same as {@link #runAsync}, but the task run one by one, in the order they were queued. */
+    public static void queueMessageWrite(String action, Runnable task) { execute(messageWriter, action, task); }
     
-    public static CompletionStage<Void> useHandleAsync(HandleConsumer<RuntimeException> callback) {
-        return getExecutor().useHandle(callback);
-    }
-    
-    public static <R> R inTransaction(HandleCallback<R, RuntimeException> callback) {
-        return getJdbi().inTransaction(callback);
-    }
-    
-    public static <R> CompletionStage<R> inTransactionAsync(HandleCallback<R, RuntimeException> callback) {
-        return getExecutor().inTransaction(callback);
-    }
-    
-    public static void useTransaction(HandleConsumer<RuntimeException> callback) {
-        getJdbi().useTransaction(callback);
-    }
-    
-    public static CompletionStage<Void> useTransactionAsync(HandleConsumer<RuntimeException> callback) {
-        return getExecutor().useTransaction(callback);
+    public static void execute(ExecutorService executor, String action, Runnable task) {
+        executor.execute(() -> {
+            try { task.run(); }
+            catch (RuntimeException e) { Log.err("Failed to {} in the database.", e, action); }
+        });
     }
 }

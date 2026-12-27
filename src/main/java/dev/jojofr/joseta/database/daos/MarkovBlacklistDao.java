@@ -39,5 +39,10 @@ public interface MarkovBlacklistDao {
     @SqlUpdate("DELETE FROM markov_blacklist WHERE guild_id = :guildId AND type = :type")
     void clearByType(long guildId, EntityType type);
     
+    default void replaceAll(long guildId, EntityType type, Iterable<Long> entityIds) {
+        clearByType(guildId, type);
+        addAll(guildId, type, entityIds);
+    }
+    
     enum EntityType { USER, ROLE, CHANNEL }
 }

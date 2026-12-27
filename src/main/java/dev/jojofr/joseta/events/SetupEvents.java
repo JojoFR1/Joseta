@@ -58,9 +58,9 @@ public class SetupEvents {
     public void onGuildMemberRemove(GuildMemberRemoveEvent event) {
         long userId = event.getUser().getIdLong();
         long guildId = event.getGuild().getIdLong();
-        Database.queueMessageWrite("clean the data of  a member who left", handle -> handle.useTransaction(transaction -> {
-            transaction.attach(MessageDao.class).clearMarkovContent(userId, guildId);
-            transaction.attach(ReminderDao.class).deleteByUserId(userId, guildId);
+        Database.queueMessageWrite("clean the data of  a member who left", () -> Database.useTransaction(() -> {
+            Database.messages().clearMarkovContent(userId, guildId);
+            Database.reminders().deleteByUserId(userId, guildId);
         }));
     }
     

@@ -96,11 +96,10 @@ public class MessageDatabase {
     }
     
     private static CompletableFuture<Void> flushMessageBatchAsync(List<MessageEntity> batch, List<MessageAttachmentEntity> attachmentBatch) {
-        return Database.useTransactionAsync(handle ->{
-            handle.attach(MessageDao.class).upsertBatch(batch);
-            
-            if (!attachmentBatch.isEmpty()) handle.attach(MessageAttachmentDao.class).upsertAll(attachmentBatch);
-        }).toCompletableFuture();
+        return CompletableFuture.runAsync(() -> Database.useTransaction(() -> {
+            Database.messages().upsertBatch(batch);
+            Database.messageAttachments().upsertAll(attachmentBatch);
+        }), Database.getExecutor());
     }
     
     private static CompletableFuture<Integer> populateChannels(List<GuildMessageChannel> channels, Instant lastOnline) {
@@ -132,11 +131,11 @@ public class MessageDatabase {
         MessageEntity messageEntity = buildMessageEntity(message);
         
         List<MessageAttachmentEntity> attachmentEntities = buildAttachmentEntities(message);
-        Database.queueMessageWrite("add a message", handle -> {
-            if (attachmentEntities.isEmpty()) handle.attach(MessageDao.class).upsert(messageEntity);
-            else handle.useTransaction(transaction -> {
-                transaction.attach(MessageDao.class).upsert(messageEntity);
-                transaction.attach(MessageAttachmentDao.class).upsertAll(attachmentEntities);
+        Database.queueMessageWrite("add a message", () -> {
+            if (attachmentEntities.isEmpty()) Database.messages().upsert(messageEntity);
+            else Database.useTransaction(() -> {
+                Database.messages().upsert(messageEntity);
+                Database.messageAttachments().upsertAll(attachmentEntities);
             });
         });
     }
@@ -146,12 +145,11 @@ public class MessageDatabase {
         List<MessageAttachmentEntity> attachmentEntities = buildAttachmentEntities(message);
         
         String markovContent = isMarkovEligible(message, BotCache.getGuildConfiguration(message.getGuild().getIdLong()).markovBlacklistIds) ? cleanContent(message.getContentRaw()) : null;
-        Database.queueMessageWrite("update a message", handle -> handle.useTransaction(transaction -> {
-            transaction.attach(MessageDao.class).setContents(message.getIdLong(), message.getContentRaw(), markovContent);
+        Database.queueMessageWrite("update a message", () -> Database.useTransaction(() -> {
+            Database.messages().setContents(message.getIdLong(), message.getContentRaw(), markovContent);
             
-            MessageAttachmentDao attachmentDao = transaction.attach(MessageAttachmentDao.class);
-            attachmentDao.deleteByMessageId(message.getIdLong());
-            if (!attachmentEntities.isEmpty()) attachmentDao.upsertAll(attachmentEntities);
+            Database.messageAttachments().deleteByMessageId(message.getIdLong());
+            Database.messageAttachments().upsertAll(attachmentEntities);
         }));
     }
     
@@ -162,51 +160,47 @@ public class MessageDatabase {
     }
     
     public static void deleteMessages(long... messageIds) {
-        Database.queueMessageWrite("delete messages", handle -> handle.attach(MessageDao.class).deleteAll(messageIds));
+        Database.queueMessageWrite("delete messages", () -> Database.messages().deleteAll(messageIds));
     }
     
     public static void updateMarkovEligibility(long guildId) {
-        CompletableFuture.runAsync(() -> {
+        Database.runAsync("update the Markov eligibility", () -> {
             Guild guild = JosetaBot.get().getGuildById(guildId);
             if (guild == null) return;
             
             Set<Long> markovBlacklist = BotCache.getGuildConfiguration(guildId).markovBlacklistIds;
             Log.debug("Updating Markov eligibility for guild: {} (ID: {})", guild.getName(), guildId);
             
-            int updatedCount = Database.inTransaction(handle -> {
-                MessageDao messageDao = handle.attach(MessageDao.class);
-                
-                PreparedBatch batch = handle.prepareBatch("UPDATE messages SET markov_content = :markovContent WHERE id = :id");
+            int updatedCount = Database.inTransaction(() -> {
+                List<MessageEntity> batch = new ArrayList<>(BATCH_SIZE);
                 int updateCount = 0;
                 
-                try (Stream<MessageEntity> results = messageDao.getByGuildId(guildId)) {
+                try (Stream<MessageEntity> results = Database.messages().getByGuildId(guildId)) {
                     for (MessageEntity dbMessage : (Iterable<MessageEntity>) results::iterator) {
-                        try {
-                            boolean isEligible = isDatabaseMarkovEligible(guild, dbMessage, markovBlacklist);
-                            String newMarkovContent = isEligible ? cleanContent(dbMessage.content) : null;
-                            
-                            if (Objects.equals(dbMessage.markovContent, newMarkovContent)) continue;
-                            
-                            batch.bind("id", dbMessage.id)
-                                .bind("markovContent", newMarkovContent)
-                                .add();
-                            
-                            updateCount++;
-                            if (batch.size() >= 500) batch.execute();
-                        } catch (Exception e) {
+                        String newMarkovContent;
+                        try { newMarkovContent = isDatabaseMarkovEligible(guild, dbMessage, markovBlacklist) ? cleanContent(dbMessage.content) : null; }
+                        catch (Exception e) {
                             Log.err("Error processing message.", e);
+                            continue;
+                        }
+                        
+                        if (Objects.equals(dbMessage.markovContent, newMarkovContent)) continue;
+                            
+                        batch.add(dbMessage.setMarkovContent(newMarkovContent));
+                        updateCount++;
+                        
+                        if (batch.size() >= BATCH_SIZE) {
+                            Database.messages().updateMarkovContents(batch);
+                            batch.clear();
                         }
                     }
                 }
-                if (batch.size() > 0) batch.execute();
+                Database.messages().updateMarkovContents(batch);
                 
                 return updateCount;
             });
             
             Log.debug("Finished update. Updated {} messages for guild: {}", updatedCount, guild.getName());
-        }).exceptionally(throwable -> {
-            Log.err("Failed to update the Markov eligibility of guild ID: {}", throwable, guildId);
-            return null;
         });
     }
     

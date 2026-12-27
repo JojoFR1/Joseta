@@ -13,14 +13,13 @@ public class SanctionDatabase {
 
     public static void addSanction(SanctionEntity.SanctionType sanctionType, Member member, long moderatorId, String reason, long expiryTime) { addSanction(sanctionType, member.getUser(), moderatorId, member.getGuild().getIdLong(), reason, expiryTime); }
     public static void addSanction(SanctionEntity.SanctionType sanctionType, User user, long moderatorId, long guildId, String reason, long expiryTime) {
-        Database.useHandle(handle -> {
-            int sanctionNumber = handle.attach(GuildDao.class).nextSanctionNumber(guildId);
+        Database.useTransaction(() -> {
+            int sanctionNumber = Database.guilds().nextSanctionNumber(guildId);
             
             // need to create the user if it doesn't exist yet
-            UserDao userDao = handle.attach(UserDao.class);
-            if (userDao.getById(user.getIdLong(), guildId) == null) userDao.upsert(new UserEntity(user, guildId));
+            if (Database.users().getById(user.getIdLong(), guildId) == null) Database.users().upsert(new UserEntity(user, guildId));
             
-            handle.attach(SanctionDao.class).upsert(
+            Database.sanctions().upsert(
                 new SanctionEntity(
                     guildId,
                     sanctionNumber,
@@ -32,7 +31,7 @@ public class SanctionDatabase {
                 )
             );
             
-            userDao.incrementSanctionCount(user.getIdLong(), guildId);
+            Database.users().incrementSanctionCount(user.getIdLong(), guildId);
         });
     }
 }

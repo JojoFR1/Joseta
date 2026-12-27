@@ -45,6 +45,7 @@ public interface MessageDao {
     @RegisterFieldMapper(value = MessageEntity.class)
     MessageEntity getById(long id);
     
+    /** Only in a transaction: the stream keeps reading from its connection, which an on-demand call alone gives back right away. */
     @SqlQuery("SELECT * FROM messages WHERE guild_id = :guildId")
     @RegisterFieldMapper(value = MessageEntity.class)
     @FetchSize(500)
@@ -90,6 +91,9 @@ public interface MessageDao {
     
     @SqlQuery("SELECT COUNT(DISTINCT author_id) FROM messages WHERE guild_id = :guildId AND channel_id NOT IN (<excludedChannelIds>)")
     int getAmountOfMembersWithMessages(long guildId, @BindList("excludedChannelIds") long[] excludedChannelIds);
+    
+    @SqlBatch("UPDATE messages SET markov_content = :markovContent WHERE id = :id")
+    void updateMarkovContents(@BindFields List<MessageEntity> messages);
     
     @SqlUpdate("UPDATE messages SET markov_content = NULL WHERE author_id = :authorId AND guild_id = :guildId")
     void clearMarkovContent(long authorId, long guildId);

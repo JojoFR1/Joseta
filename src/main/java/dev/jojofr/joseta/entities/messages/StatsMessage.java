@@ -51,19 +51,19 @@ public class StatsMessage {
         
         CompletableFuture<Color> colorFuture = user.retrieveProfile().submit().thenApply(User.Profile::getAccentColor);
         
-        CompletionStage<Void> dbFuture = Database.useHandleAsync(handle -> {
-            UserDao userDao = handle.attach(UserDao.class);
+        CompletableFuture<Void> dbFuture = CompletableFuture.runAsync(() -> {
+            UserDao userDao = Database.users();
             message.dbUser = userDao.getById(message.userId, guildId);
             message.lastVoicePage = (userDao.getMemberCountWithVoiceInGuild(guildId) - 1) / 10;
             
-            MessageDao messageDao = handle.attach(MessageDao.class);
+            MessageDao messageDao = Database.messages();
             message.messageCount = messageDao.getMemberMessageCountExcludingChannels(message.userId, guildId, excludedChannels);
             
             message.lastMessagePage = (messageDao.getAmountOfMembersWithMessages(guildId, excludedChannels) - 1) / 10;
             
             message.lastCountingPage = (userDao.getMemberCountWithCountingSuccessInGuild(guildId) - 1) / 10;
             message.lastCountingSpecialPage = (userDao.getMemberCountWithCountingSpecialSuccessInGuild(guildId) - 1) / 10;
-        });
+        }, Database.getExecutor());
         
         return colorFuture.thenCombine(dbFuture, (color, ignored) -> {
             message.color = color;

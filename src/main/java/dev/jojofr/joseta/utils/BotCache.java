@@ -66,20 +66,19 @@ public class BotCache {
     }
     
     public static GuildStatsCache getGuildStatsCache(long guildId) {
-        return guildStatsCaches.computeIfAbsent(guildId, id ->
-            Database.withHandle(handle -> {
-                long[] excludedChannels = getStatsExcludedChannelIds(id);
-                
-                int totalMessages = handle.attach(MessageDao.class).getGuildMessageCountExcludingChannels(guildId, excludedChannels);
-                long totalVoiceTime = handle.attach(UserDao.class).getTotalTimeVoice(guildId);
-                List<LeaderboardEntry> messageLeaderboard = handle.attach(MessageDao.class).getMessageLeaderboard(guildId, 50, 0, excludedChannels);
-                List<LeaderboardEntry> voiceLeaderboard = handle.attach(UserDao.class).getVoiceLeaderboard(guildId, 50, 0);
-                List<LeaderboardEntry> countingLeaderboard = handle.attach(UserDao.class).getCountingLeaderboard(guildId, 50, 0);
-                List<LeaderboardEntry> countingSpecialLeaderboard = handle.attach(UserDao.class).getCountingSpecialLeaderboard(guildId, 50, 0);
-                
-                return new GuildStatsCache(id, totalMessages, totalVoiceTime, messageLeaderboard, voiceLeaderboard, countingLeaderboard, countingSpecialLeaderboard);
-            })
-        );
+        return guildStatsCaches.computeIfAbsent(guildId, id -> {
+            long[] excludedChannels = getStatsExcludedChannelIds(id);
+            
+            return new GuildStatsCache(
+                id,
+                Database.messages().getGuildMessageCountExcludingChannels(id, excludedChannels),
+                Database.users().getTotalTimeVoice(id),
+                Database.messages().getMessageLeaderboard(id, 50, 0, excludedChannels),
+                Database.users().getVoiceLeaderboard(id, 50, 0),
+                Database.users().getCountingLeaderboard(id, 50, 0),
+                Database.users().getCountingSpecialLeaderboard(id, 50, 0)
+            );
+        });
     }
     
     public static void checkExpiredStatsCache(int expirationSeconds) {
