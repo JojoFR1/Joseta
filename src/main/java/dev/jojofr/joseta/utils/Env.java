@@ -38,7 +38,7 @@ public class Env {
             if (separator <= 0) throw new IllegalArgumentException("Malformed line " + number + " in the .env file, expected KEY=value.");
             
             String key = line.substring(0, separator).strip();
-            values.put(key, parseValue(key, line.substring(separator + 1)).strip());
+            values.put(key, parseValue(key, line.substring(separator + 1).strip()));
         }
         
         return new Env(values, debug);
@@ -51,7 +51,7 @@ public class Env {
             while (end > 0 && value.charAt(end - 1) == '\\') end = value.indexOf(quote, end + 1);
             
             if (end < 0) throw new IllegalArgumentException("Unclosed quote in the.env file. Key: " + key);
-            return value.substring(end + 1);
+            return value.substring(1, end);
         }
         
         int comment = value.indexOf(" #");
