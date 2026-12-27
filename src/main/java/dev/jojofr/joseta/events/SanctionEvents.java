@@ -42,7 +42,8 @@ public class SanctionEvents {
         if (member == null) return;
         User user = member.getUser();
         String reason = entry.getReason() == null ? "Aucun motif fourni." : entry.getReason();
-        long moderatorId = ModerationCommands.pendingSanctions.getOrDefault(user.getIdLong() + ":timeout", entry.getUserIdLong());
+        ModerationCommands.PendingSanction pending = ModerationCommands.pendingSanctions.get(user.getIdLong() + ":timeout");
+        long moderatorId = pending != null ? pending.moderatorId() : entry.getUserIdLong();
         long timeOutEnd = OffsetDateTime.parse(timeOutEndDate).toInstant().getEpochSecond();
         
         user.openPrivateChannel().queue(
@@ -53,7 +54,6 @@ public class SanctionEvents {
         );
         
         SanctionDatabase.addSanction(SanctionEntity.SanctionType.TIMEOUT, user, moderatorId, event.getGuild().getIdLong(), reason, timeOutEnd - Instant.now().getEpochSecond());
-        ModerationCommands.pendingSanctions.remove(user.getIdLong() + ":timeout");
     }
     
     // TODO handle kick
@@ -94,18 +94,20 @@ public class SanctionEvents {
                 if (entry.getTargetIdLong() != event.getUser().getIdLong()) return;
                 
                 String reason = entry.getReason() == null ? "Aucun motif fourni." : entry.getReason();
-                long moderatorId = ModerationCommands.pendingSanctions.getOrDefault(event.getUser().getIdLong() + ":ban", entry.getUserIdLong());
+                ModerationCommands.PendingSanction pending = ModerationCommands.pendingSanctions.remove(event.getUser().getIdLong() + ":ban");
+                long moderatorId = pending != null ? pending.moderatorId() : entry.getUserIdLong();
+                long duration = pending != null ? pending.durationSeconds() : -1;
+                String expiration = duration > 0 ? "Cette sanction expirera dans: " + DiscordTimestamp.from(duration).relative() + "." : "Cette sanction n'expirera pas automatiquement.";
                 
                 event.getUser().openPrivateChannel().queue(
                     channel -> channel.sendMessage(
                         "Vous avez été banni sur le serveur **`" + event.getGuild().getName() + "`** par <@" + moderatorId +
-                            "> pour la raison suivante : " + reason + ".\nCette sanction n'expirera pas automatiquement." +
+                            "> pour la raison suivante : " + reason + ".\n" + expiration +
                             "\n\n-# ***Ceci est un message automatique. Toutes contestations doivent se faire avec le modérateur responsable.***"
                     ).queue()
                 );
                 
-                SanctionDatabase.addSanction(SanctionEntity.SanctionType.BAN, event.getUser(), moderatorId, event.getGuild().getIdLong(), reason, -1);
-                ModerationCommands.pendingSanctions.remove(event.getUser().getIdLong() + ":ban");
+                SanctionDatabase.addSanction(SanctionEntity.SanctionType.BAN, event.getUser(), moderatorId, event.getGuild().getIdLong(), reason, duration);
             }
         );
     }

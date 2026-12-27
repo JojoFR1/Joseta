@@ -26,6 +26,7 @@ import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEve
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.exceptions.ErrorHandler;
 import net.dv8tion.jda.api.requests.ErrorResponse;
+import net.dv8tion.jda.api.utils.TimeUtil;
 
 import java.awt.*;
 import java.time.Instant;
@@ -40,7 +41,8 @@ import java.util.concurrent.TimeUnit;
 public class ModerationCommands {
     private static final int SANCTION_PER_PAGE = 5;
     public static final Map<Long, ModlogMessage> modlogMessages = new ConcurrentHashMap<>();
-    public static final Map<String, Long> pendingSanctions = new ConcurrentHashMap<>();
+    public record PendingSanction(long moderatorId, long durationSeconds) {}
+    public static final Map<String, PendingSanction> pendingSanctions = new ConcurrentHashMap<>();
     
     @SlashCommandInteraction(name = "modlog", description = "Obtient l'historique de modérations d'un membre.", permissions = Permission.MODERATE_MEMBERS)
     public void modlog(SlashCommandInteractionEvent event,
@@ -262,7 +264,7 @@ public class ModerationCommands {
         if (reason == null || reason.isEmpty()) reasonFinal = "Aucun motif fourni.";
         else reasonFinal = reason;
         
-        pendingSanctions.put(member.getIdLong() + ":timeout", event.getUser().getIdLong());
+        pendingSanctions.put(member.getIdLong() + ":timeout", new PendingSanction(event.getUser().getIdLong(), timeSeconds));
         member.timeoutFor(timeSeconds, TimeUnit.SECONDS).reason(reasonFinal).queue(
             s -> event.reply("Le membre a bien été mis en timeout.").setEphemeral(true).queue(),
             f -> {
@@ -335,14 +337,21 @@ public class ModerationCommands {
     {
         if (!check(event, member)) return;
         
+        long timeSeconds = -1; // Default permanent
+        if (time != null && !time.isEmpty()) timeSeconds = TimeUtils.parseTime(time);
+        if (timeSeconds == 0) {
+            event.reply("La durée du bannissement est invalide.").setEphemeral(true).queue();
+            return;
+        }
+        
         int clearTimeSeconds = 3600; // Default 1 hour
-        if (clearTime != null && !clearTime.isEmpty()) clearTimeSeconds = (int) TimeUtils.parseTime(clearTime);
+        if (clearTime != null && !clearTime.isEmpty()) clearTimeSeconds = Math.clamp(TimeUtils.parseTime(clearTime), 0, (int) TimeUnit.DAYS.toSeconds(7));
         
         String reasonFinal;
         if (reason == null || reason.isEmpty()) reasonFinal = "Aucun motif fourni.";
         else reasonFinal = reason;
         
-        pendingSanctions.put(member.getIdLong() + ":ban", event.getUser().getIdLong());
+        pendingSanctions.put(member.getIdLong() + ":ban", new PendingSanction(event.getUser().getIdLong(), timeSeconds));
         member.ban(clearTimeSeconds, TimeUnit.SECONDS).reason(reasonFinal).queue(
             s -> event.reply("Le membre a bien été banni.").setEphemeral(true).queue(),
             f -> {
