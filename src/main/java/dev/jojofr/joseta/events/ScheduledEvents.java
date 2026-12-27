@@ -126,15 +126,15 @@ public class ScheduledEvents {
         if (sanctions.isEmpty()) return;
         
         for (SanctionEntity sanction : sanctions) {
-            Guild guild = JosetaBot.get().getGuildById(sanction.guildId);
-            Database.sanctions().upsert(sanction.setExpired(true));
+            Guild guild = JosetaBot.get().getGuildById(sanction.guildId());
+            Database.sanctions().setExpired(sanction.guildId(), sanction.sanctionNumber());
             
             if (guild == null) continue;
             
             // Only ban need action on expiry, others are automatic
-            JosetaBot.get().retrieveUserById(sanction.userId).queue(
+            JosetaBot.get().retrieveUserById(sanction.userId()).queue(
                 user -> {
-                    if (sanction.type == SanctionEntity.SanctionType.BAN)
+                    if (sanction.type() == SanctionEntity.SanctionType.BAN)
                         guild.unban(user).queue(
                             null,
                             failure -> Log.warn("Failed to unban user {} (ID: {}) on sanction expiry ID {}", failure, user.getAsTag(), user.getIdLong(), sanction.getSanctionId())
@@ -142,14 +142,14 @@ public class ScheduledEvents {
                     
                     user.openPrivateChannel().queue(
                         channel ->
-                            channel.sendMessage("Votre sanction sur le serveur **`"+ guild.getName() +"`** d'identifiant **`"+ sanction.getSanctionId() +"`** du "+ DiscordTimestamp.from(sanction.createdAt).longFull() +" a expiré.\n\n-# ***Ceci est un message automatique. Toutes contestations doivent se faire avec le modérateur responsable***").queue(
+                            channel.sendMessage("Votre sanction sur le serveur **`"+ guild.getName() +"`** d'identifiant **`"+ sanction.getSanctionId() +"`** du "+ DiscordTimestamp.from(sanction.createdAt()).longFull() +" a expiré.\n\n-# ***Ceci est un message automatique. Toutes contestations doivent se faire avec le modérateur responsable***").queue(
                                 null,
                                 failure -> Log.err("Failed to send private message to user {} (ID: {}) for expired sanction ID {}", failure, user.getAsTag(), user.getIdLong(), sanction.getSanctionId())
                             ),
                         failure -> Log.err("Failed to open private channel for user {} (ID: {}) for expired sanction ID {}", failure, user.getAsTag(), user.getIdLong(), sanction.getSanctionId())
                     );
                 },
-                failure -> Log.err("Failed to retrieve user {} (ID: {}) for expired sanction ID {}", failure, sanction.userId, sanction.getSanctionId())
+                failure -> Log.err("Failed to retrieve user {} (ID: {}) for expired sanction ID {}", failure, sanction.userId(), sanction.getSanctionId())
             );
         }
     }

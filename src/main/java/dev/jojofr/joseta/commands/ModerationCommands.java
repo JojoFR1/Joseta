@@ -89,18 +89,18 @@ public class ModerationCommands {
         
         StringBuilder description = new StringBuilder();
         for (SanctionEntity sanction : sanctions) {
-            description.append("### ").append(sanction.type).append(" - #").append(sanction.getSanctionId());
-            if (sanction.isExpired) description.append(" (Expirée)");
+            description.append("### ").append(sanction.type()).append(" - #").append(sanction.getSanctionId());
+            if (sanction.isExpired()) description.append(" (Expirée)");
             
             description.append("\n>    - Modérateur: ");
             
-            if (sanction.moderatorId == 0) description.append("Inconnu.");
-            else description.append("<@").append(sanction.moderatorId).append("> (`").append(sanction.moderatorId).append("`)");
+            if (sanction.moderatorId() == 0) description.append("Inconnu.");
+            else description.append("<@").append(sanction.moderatorId()).append("> (`").append(sanction.moderatorId()).append("`)");
             
-            description.append("\n>    - Raison: ").append(sanction.reason.replace("\n", "\n>      "))
-                .append("\n>    - Date: ").append(DiscordTimestamp.from(sanction.createdAt).longFull());
+            description.append("\n>    - Raison: ").append(sanction.reason().replace("\n", "\n>      "))
+                .append("\n>    - Date: ").append(DiscordTimestamp.from(sanction.createdAt()).longFull());
             
-            if (sanction.type != SanctionEntity.SanctionType.KICK && sanction.expiresAt != null && !sanction.isPermanent) description.append("\n>    - Expire: ").append(DiscordTimestamp.from(sanction.expiresAt).longFull());
+            if (sanction.type() != SanctionEntity.SanctionType.KICK && sanction.expiresAt() != null && !sanction.isPermanent()) description.append("\n>    - Expire: ").append(DiscordTimestamp.from(sanction.expiresAt()).longFull());
             description.append("\n");
         }
         

@@ -2,11 +2,14 @@ package dev.jojofr.joseta.database.daos;
 
 import dev.jojofr.joseta.database.AbstractDaoTest;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
+import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @Testcontainers
 class SanctionDaoTests extends AbstractDaoTest<SanctionEntity, SanctionDao> {
@@ -15,32 +18,30 @@ class SanctionDaoTests extends AbstractDaoTest<SanctionEntity, SanctionDao> {
     protected Class<SanctionDao> getDaoClass() { return SanctionDao.class; }
     
     @Override
-    protected SanctionEntity buildDefault() { return new SanctionEntity(1L, 1, SanctionEntity.SanctionType.TIMEOUT, 2L, 3L, "Reason", 3600L); }
-    
+    protected SanctionEntity buildDefault() { return SanctionEntity.create(1L, 1, SanctionEntity.SanctionType.TIMEOUT, 2L, 3L, "Reason", 3600L); }
     @Override
     protected SanctionEntity buildFull() {
-        SanctionEntity sanction = buildDefault();
-        sanction.type = SanctionEntity.SanctionType.BAN;
-        sanction.reason = "Full Reason";
-        sanction.createdAt = Instant.now().minusSeconds(500).truncatedTo(ChronoUnit.MICROS);
-        sanction.expiresAt = sanction.createdAt.plusSeconds(1000).truncatedTo(ChronoUnit.MICROS);
-        sanction.isExpired = true;
-        sanction.isPermanent = true;
-        
-        return sanction;
+        Instant createdAt = Instant.now().minusSeconds(500).truncatedTo(ChronoUnit.MICROS);
+        return new SanctionEntity(1L, 1, SanctionEntity.SanctionType.BAN, 2L, 3L, "Full Reason", createdAt, createdAt.plusSeconds(1000), true, true);
     }
-    
     @Override
     protected SanctionEntity buildUpdated() {
-        SanctionEntity updatedSanction = buildDefault();
-        updatedSanction.type = SanctionEntity.SanctionType.KICK;
-        updatedSanction.reason = "Updated Reason";
-        updatedSanction.createdAt = Instant.now().minusSeconds(250).truncatedTo(ChronoUnit.MICROS);
-        updatedSanction.expiresAt = updatedSanction.createdAt.plusSeconds(500).truncatedTo(ChronoUnit.MICROS);
-        updatedSanction.isExpired = false;
-        updatedSanction.isPermanent = false;
+        Instant createdAt = Instant.now().minusSeconds(250).truncatedTo(ChronoUnit.MICROS);
+        return new SanctionEntity(1L, 1, SanctionEntity.SanctionType.KICK, 2L, 3L, "Updated Reason", createdAt, createdAt.plusSeconds(500), false, false);
+    }
+    
+    @Test
+    void setExpiredOnlyChangesTheExpiration() {
+        SanctionDao dao = getDao();
+        SanctionEntity sanction = buildUpdated();
+        dao.upsert(sanction);
         
-        return updatedSanction;
+        dao.setExpired(sanction.guildId(), sanction.sanctionNumber());
+        
+        SanctionEntity fetched = fetch(dao);
+        assertThat(fetched.isExpired()).isTrue();
+        assertThat(fetched.reason()).isEqualTo(sanction.reason());
+        assertThat(fetched.expiresAt()).isEqualTo(sanction.expiresAt());
     }
     
     @Override

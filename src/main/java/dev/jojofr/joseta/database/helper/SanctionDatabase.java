@@ -20,7 +20,7 @@ public class SanctionDatabase {
             if (Database.users().getById(user.getIdLong(), guildId) == null) Database.users().upsert(new UserEntity(user, guildId));
             
             Database.sanctions().upsert(
-                new SanctionEntity(
+                SanctionEntity.create(
                     guildId,
                     sanctionNumber,
                     sanctionType,
