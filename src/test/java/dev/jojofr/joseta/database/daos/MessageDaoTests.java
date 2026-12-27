@@ -15,33 +15,10 @@ class MessageDaoTests extends AbstractDaoTest<MessageEntity, MessageDao> {
     
     @Override
     protected MessageEntity buildDefault() { return new MessageEntity(11111L, 1L, 2L, 3L, "Hello World", "Hello World", Instant.now()); }
-    
     @Override
-    protected MessageEntity buildFull() {
-        MessageEntity message = buildDefault();
-        message.guildId = 2L;
-        message.channelId = 3L;
-        message.authorId = 4L;
-        message.content = "Full Content";
-        message.markovContent = "Full Markov Content";
-        // Has to be different, and now is too close
-        message.createdAt = Instant.now().minusSeconds(3600).truncatedTo(ChronoUnit.MICROS);
-        
-        return message;
-    }
-    
+    protected MessageEntity buildFull() { return new MessageEntity(11111L, 2L, 3L, 4L, "Full Content", "Full Markov Content", Instant.now().minusSeconds(3600).truncatedTo(ChronoUnit.MICROS)); }
     @Override
-    protected MessageEntity buildUpdated() {
-        MessageEntity updatedMessage = buildDefault();
-        updatedMessage.guildId = 1L;
-        updatedMessage.channelId = 5L;
-        updatedMessage.authorId = 6L;
-        updatedMessage.content = "Updated Content";
-        updatedMessage.markovContent = "Updated Markov Content";
-        updatedMessage.createdAt = Instant.now().minusSeconds(1800).truncatedTo(ChronoUnit.MICROS);
-        
-        return updatedMessage;
-    }
+    protected MessageEntity buildUpdated() { return new MessageEntity(11111L, 1L, 5L, 6L, "Updated Content", "Updated Markov Content", Instant.now().minusSeconds(1800).truncatedTo(ChronoUnit.MICROS)); }
     
     @Override
     protected void upsert(MessageDao dao, MessageEntity entity) { dao.upsert(entity); }

@@ -65,8 +65,8 @@ public abstract class AbstractDaoTest<E, D> {
         jdbi = Database.connect(dataSource);
         jdbi.getConfig(ReflectionMappers.class).setStrictMatching(true);
         
-        jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(1L, "Guild", "url", 100L)));
-        jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(2L, "dluiG", "lru", 200L)));
+        jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(1L, "Guild", "url", 100L, 0)));
+        jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(2L, "dluiG", "lru", 200L, 0)));
         jdbi.useExtension(UserDao.class, dao -> dao.upsert(new UserEntity(2L, 1L, "User", "url", Instant.now())));
         jdbi.useExtension(UserDao.class, dao -> dao.upsert(new UserEntity(3L, 1L, "User", "url", Instant.now())));
         databaseReady = true;

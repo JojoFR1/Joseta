@@ -155,7 +155,7 @@ public class MessageDatabase {
     
     private static List<MessageAttachmentEntity> buildAttachmentEntities(Message message) {
         return message.getAttachments().stream()
-            .map(attachment -> new MessageAttachmentEntity(message.getIdLong(), attachment))
+            .map(attachment -> MessageAttachmentEntity.create(message.getIdLong(), attachment))
             .toList();
     }
     
@@ -178,15 +178,15 @@ public class MessageDatabase {
                 try (Stream<MessageEntity> results = Database.messages().getByGuildId(guildId)) {
                     for (MessageEntity dbMessage : (Iterable<MessageEntity>) results::iterator) {
                         String newMarkovContent;
-                        try { newMarkovContent = isDatabaseMarkovEligible(guild, dbMessage, markovBlacklist) ? cleanContent(dbMessage.content) : null; }
+                        try { newMarkovContent = isDatabaseMarkovEligible(guild, dbMessage, markovBlacklist) ? cleanContent(dbMessage.content()) : null; }
                         catch (Exception e) {
                             Log.err("Error processing message.", e);
                             continue;
                         }
                         
-                        if (Objects.equals(dbMessage.markovContent, newMarkovContent)) continue;
+                        if (Objects.equals(dbMessage.markovContent(), newMarkovContent)) continue;
                             
-                        batch.add(dbMessage.setMarkovContent(newMarkovContent));
+                        batch.add(dbMessage.withMarkovContent(newMarkovContent));
                         updateCount++;
                         
                         if (batch.size() >= BATCH_SIZE) {
@@ -261,9 +261,9 @@ public class MessageDatabase {
     }
     
     private static boolean isDatabaseMarkovEligible(Guild guild, MessageEntity dbMessage, Set<Long> markovBlacklist) {
-        if (markovBlacklist.contains(dbMessage.authorId)) return false;
+        if (markovBlacklist.contains(dbMessage.authorId())) return false;
         
-        GuildChannel channel = guild.getGuildChannelById(dbMessage.channelId);
+        GuildChannel channel = guild.getGuildChannelById(dbMessage.channelId());
         // Very likely an archived thread, less likely a deleted channel. Can't check, assume ineligible.
         if (channel == null) return  false;
         
@@ -272,7 +272,7 @@ public class MessageDatabase {
         if (channel instanceof ICategorizableChannel categorizableChannel && categorizableChannel.getParentCategoryIdLong() != 0
             && markovBlacklist.contains(categorizableChannel.getParentCategoryIdLong())) return false;
         
-        Member member = guild.getMemberById(dbMessage.authorId);
+        Member member = guild.getMemberById(dbMessage.authorId());
         if (member != null)
             for (Role role : member.getUnsortedRoles()) if (markovBlacklist.contains(role.getIdLong())) return false;
         

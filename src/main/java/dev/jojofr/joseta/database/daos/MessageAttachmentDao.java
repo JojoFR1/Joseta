@@ -2,6 +2,7 @@ package dev.jojofr.joseta.database.daos;
 
 import dev.jojofr.joseta.database.entities.MessageAttachmentEntity;
 import org.jdbi.v3.sqlobject.customizer.BindFields;
+import org.jdbi.v3.sqlobject.customizer.BindMethods;
 import org.jdbi.v3.sqlobject.statement.SqlBatch;
 import org.jdbi.v3.sqlobject.statement.SqlUpdate;
 
@@ -21,7 +22,7 @@ public interface MessageAttachmentDao {
             width = EXCLUDED.width,
             height = EXCLUDED.height
     """)
-    void upsert(@BindFields MessageAttachmentEntity attachment);
+    void upsert(@BindMethods MessageAttachmentEntity attachment);
     
     @SqlBatch("""
         INSERT INTO message_attachments (id, message_id, filename, extension, description, content_type, url, proxy_url, size, width, height)
@@ -38,7 +39,7 @@ public interface MessageAttachmentDao {
             width = EXCLUDED.width,
             height = EXCLUDED.height
     """)
-    void upsertAll(@BindFields Iterable<MessageAttachmentEntity> attachments);
+    void upsertAll(@BindMethods Iterable<MessageAttachmentEntity> attachments);
     
     @SqlUpdate("DELETE FROM message_attachments WHERE message_id = :messageId")
     void deleteByMessageId(long messageId);

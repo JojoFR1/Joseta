@@ -6,6 +6,7 @@ import org.jdbi.v3.sqlobject.config.RegisterConstructorMapper;
 import org.jdbi.v3.sqlobject.config.RegisterFieldMapper;
 import org.jdbi.v3.sqlobject.customizer.BindFields;
 import org.jdbi.v3.sqlobject.customizer.BindList;
+import org.jdbi.v3.sqlobject.customizer.BindMethods;
 import org.jdbi.v3.sqlobject.customizer.FetchSize;
 import org.jdbi.v3.sqlobject.statement.SqlBatch;
 import org.jdbi.v3.sqlobject.statement.SqlQuery;
@@ -26,7 +27,7 @@ public interface MessageDao {
             markov_content = EXCLUDED.markov_content,
             created_at = EXCLUDED.created_at
     """)
-    void upsert(@BindFields MessageEntity message);
+    void upsert(@BindMethods MessageEntity message);
     
     @SqlBatch("""
         INSERT INTO messages (id, guild_id, channel_id, author_id, content, markov_content, created_at)
@@ -39,15 +40,13 @@ public interface MessageDao {
             markov_content = EXCLUDED.markov_content,
             created_at = EXCLUDED.created_at
     """)
-    void upsertBatch(@BindFields List<MessageEntity> messages);
+    void upsertBatch(@BindMethods List<MessageEntity> messages);
     
     @SqlQuery("SELECT * FROM messages WHERE id = :id")
-    @RegisterFieldMapper(value = MessageEntity.class)
     MessageEntity getById(long id);
     
     /** Only in a transaction: the stream keeps reading from its connection, which an on-demand call alone gives back right away. */
     @SqlQuery("SELECT * FROM messages WHERE guild_id = :guildId")
-    @RegisterFieldMapper(value = MessageEntity.class)
     @FetchSize(500)
     Stream<MessageEntity> getByGuildId(long guildId);
     
@@ -57,7 +56,6 @@ public interface MessageDao {
         ORDER BY created_at DESC
         LIMIT 1
     """)
-    @RegisterFieldMapper(MessageEntity.class)
     MessageEntity getLastCountingMessage(long guildId, long channelId, long botId, long currentMessageId);
     
     @SqlQuery("""
@@ -67,7 +65,6 @@ public interface MessageDao {
         ORDER BY created_at DESC
         LIMIT 1
     """)
-    @RegisterFieldMapper(MessageEntity.class)
     MessageEntity getLastCountingModeChangeMessage(long guildId, long channelId, long botId);
     
     
@@ -93,7 +90,7 @@ public interface MessageDao {
     int getAmountOfMembersWithMessages(long guildId, @BindList("excludedChannelIds") long[] excludedChannelIds);
     
     @SqlBatch("UPDATE messages SET markov_content = :markovContent WHERE id = :id")
-    void updateMarkovContents(@BindFields List<MessageEntity> messages);
+    void updateMarkovContents(@BindMethods List<MessageEntity> messages);
     
     @SqlUpdate("UPDATE messages SET markov_content = NULL WHERE author_id = :authorId AND guild_id = :guildId")
     void clearMarkovContent(long authorId, long guildId);

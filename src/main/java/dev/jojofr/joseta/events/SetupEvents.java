@@ -29,7 +29,7 @@ public class SetupEvents {
         if (guildEntity == null) {
             Log.info("New guild detected. Creating database entries for guild: {} (ID: {})", event.getGuild().getName(), event.getGuild().getIdLong());
             
-            Database.guilds().upsert(new GuildEntity(event.getGuild()));
+            Database.guilds().upsert(GuildEntity.create(event.getGuild()));
             Database.configurations().upsert(new ConfigurationEntity(event.getGuild().getIdLong()));
             MessageDatabase.populateGuildMessages(event.getGuild()).exceptionally(throwable -> {
                 Log.err("Failed to populate new guild: {} (ID: {})", throwable, event.getGuild().getName(), event.getGuild().getIdLong());

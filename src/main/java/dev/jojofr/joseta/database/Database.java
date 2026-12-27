@@ -3,8 +3,7 @@ package dev.jojofr.joseta.database;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import dev.jojofr.joseta.database.daos.*;
-import dev.jojofr.joseta.database.entities.LeaderboardEntry;
-import dev.jojofr.joseta.database.entities.SanctionEntity;
+import dev.jojofr.joseta.database.entities.*;
 import dev.jojofr.joseta.utils.Log;
 import org.flywaydb.core.Flyway;
 import org.jdbi.v3.core.HandleCallback;
@@ -111,6 +110,9 @@ public class Database {
         Jdbi jdbi = Jdbi.create(dataSource);
         jdbi.installPlugin(new SqlObjectPlugin()).installPlugin(new PostgresPlugin());
         
+        jdbi.registerRowMapper(ConstructorMapper.factory(GuildEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(MessageEntity.class));
+        jdbi.registerRowMapper(ConstructorMapper.factory(MessageAttachmentEntity.class));
         jdbi.registerRowMapper(ConstructorMapper.factory(LeaderboardEntry.class));
         
         jdbi.registerArgument(new AbstractArgumentFactory<SanctionEntity.SanctionType>(Types.CHAR) {

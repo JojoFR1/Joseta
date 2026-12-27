@@ -88,12 +88,12 @@ public class CountingChannel {
                     specialLastNumber = 1;
                     lastSpecialModeChangeTimestamp = System.currentTimeMillis();
                 } else {
-                    String content = modeChangeMessage.content;
+                    String content = modeChangeMessage.content();
                     
                     int firstAsterisk = content.indexOf("**") + 2;
                     String currentMode = content.substring(firstAsterisk, content.indexOf("**", firstAsterisk));
                     specialCountingMode = CountingMode.fromString(currentMode);
-                    lastSpecialModeChangeTimestamp = modeChangeMessage.createdAt.toEpochMilli();
+                    lastSpecialModeChangeTimestamp = modeChangeMessage.createdAt().toEpochMilli();
                     
                     if (!content.contains("initialisé")) {
                         int secondAsterisk = content.indexOf("**", firstAsterisk + 2) + 2;
@@ -104,13 +104,13 @@ public class CountingChannel {
             }
             
             ConfigurationEntity config = BotCache.getConfiguration(message.getGuild().getIdLong());
-            String content = previousMessage.content.replace(" ", "");
+            String content = previousMessage.content().replace(" ", "");
             
-            long previousAuthorId = previousMessage.authorId;
+            long previousAuthorId = previousMessage.authorId();
             long previousNumber = special ? parseSpecial(content, config.countingCommentsEnabled) : parseNumber(content, config.countingCommentsEnabled);
             if (previousNumber == -1) previousNumber = 0;
-            long previousTimestamp = previousMessage.createdAt.toEpochMilli();
-            long previousMessageId = previousMessage.id;
+            long previousTimestamp = previousMessage.createdAt().toEpochMilli();
+            long previousMessageId = previousMessage.id();
             
             if (special) {
                 if (specialCountingMode != null) specialLastNumber = previousNumber;

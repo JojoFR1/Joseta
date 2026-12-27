@@ -27,28 +27,11 @@ class GuildDaoTests extends AbstractDaoTest<GuildEntity, GuildDao> {
     protected Class<GuildDao> getDaoClass() { return GuildDao.class; }
     
     @Override
-    protected GuildEntity buildDefault() { return new GuildEntity(1L, "Guild", "url", 999L); }
-    
+    protected GuildEntity buildDefault() { return new GuildEntity(1L, "Guild", "url", 999L, 0); }
     @Override
-    protected GuildEntity buildFull() {
-        GuildEntity guild = buildDefault();
-        guild.name = "Full Guild";
-        guild.iconUrl = "full_url";
-        guild.ownerId = 777L;
-        
-        return guild;
-    }
-    
+    protected GuildEntity buildFull() { return new GuildEntity(1L, "Full Guild", "full_url", 777L, 0); }
     @Override
-    protected GuildEntity buildUpdated() {
-        GuildEntity updatedGuild = buildDefault();
-        updatedGuild.name = "Updated Guild";
-        updatedGuild.iconUrl = "updated_url";
-        updatedGuild.ownerId = 888L;
-        updatedGuild.lastSanctionNumber = 43;
-        
-        return updatedGuild;
-    }
+    protected GuildEntity buildUpdated() { return new GuildEntity(1L, "Updated Guild", "updated_url", 888L, 43); }
     
     @Override
     protected void upsert(GuildDao dao, GuildEntity entity) { dao.upsert(entity); }
