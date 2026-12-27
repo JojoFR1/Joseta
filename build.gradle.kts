@@ -46,6 +46,9 @@ dependencies {
     testImplementation(libs.testcontainers.junit)
     testImplementation(libs.testcontainers.postgresql)
 
+    testImplementation(libs.postgres.embedded)
+    testImplementation(platform(libs.postgres.binaries))
+
     testImplementation(libs.assertj)
 }
 

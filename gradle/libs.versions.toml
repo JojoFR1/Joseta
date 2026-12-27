@@ -11,6 +11,8 @@ flyway = "13.15.0"
 
 junit = "6.1.3"
 testcontainers = "2.0.5"
+postgres-embedded = "2.2.3"
+postgres-binaries = "18.7.0"
 assertj = "3.27.7"
 
 shadow = "9.6.1"
@@ -35,6 +37,9 @@ junit-platform = { group = "org.junit.platform", name = "junit-platform-launcher
 
 testcontainers-junit = { group = "org.testcontainers", name = "testcontainers-junit-jupiter", version.ref = "testcontainers" }
 testcontainers-postgresql = { group = "org.testcontainers", name = "testcontainers-postgresql", version.ref = "testcontainers" }
+
+postgres-embedded = { group = "io.zonky.test", name = "embedded-postgres", version.ref = "postgres-embedded" }
+postgres-binaries = { group = "io.zonky.test.postgres", name = "embedded-postgres-binaries-bom", version.ref = "postgres-binaries" }
 
 assertj = { group = "org.assertj", name = "assertj-core", version.ref = "assertj" }
 

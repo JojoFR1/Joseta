@@ -6,6 +6,7 @@ import dev.jojofr.joseta.database.daos.UserDao;
 import dev.jojofr.joseta.database.entities.GuildEntity;
 import dev.jojofr.joseta.database.entities.SanctionEntity;
 import dev.jojofr.joseta.database.entities.UserEntity;
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.assertj.core.api.SoftAssertions;
 import org.flywaydb.core.Flyway;
 import org.jdbi.v3.core.Jdbi;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.postgresql.ds.PGSimpleDataSource;
 
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.sql.Types;
 import java.time.Instant;
@@ -47,22 +49,15 @@ public abstract class AbstractDaoTest<E, D> {
     protected D getDao() { return jdbi.onDemand(getDaoClass()); }
     
     @BeforeAll
-    void setup() throws IllegalAccessException {
+    void setup() throws IllegalAccessException, IOException {
         assertNoFieldsEqualsDefault(buildDefault(), buildFull());
         setupDatabase();
     }
     
-    private synchronized static void setupDatabase() {
+    private synchronized static void setupDatabase() throws IOException {
         if (databaseReady) return;
         
-        SharedPostgresContainer postgres = SharedPostgresContainer.getInstance();
-        
-        PGSimpleDataSource dataSource = new PGSimpleDataSource();
-        dataSource.setURL(postgres.getJdbcUrl());
-        dataSource.setUser(postgres.getUsername());
-        dataSource.setPassword(postgres.getPassword());
-        
-        jdbi = Database.connect(dataSource);
+        jdbi = Database.connect(EmbeddedPostgres.start().getPostgresDatabase());
         jdbi.getConfig(ReflectionMappers.class).setStrictMatching(true);
         
         jdbi.useExtension(GuildDao.class, dao -> dao.upsert(new GuildEntity(1L, "Guild", "url", 100L, 0)));
