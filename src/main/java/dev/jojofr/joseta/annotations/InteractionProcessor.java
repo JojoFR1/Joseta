@@ -7,6 +7,7 @@ import dev.jojofr.joseta.annotations.types.interaction.ContextCommandInteraction
 import dev.jojofr.joseta.annotations.types.interaction.SlashCommandInteraction;
 import dev.jojofr.joseta.utils.Log;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.*;
 import net.dv8tion.jda.api.entities.channel.Channel;
@@ -46,12 +47,13 @@ public class InteractionProcessor {
      * Initializes the interaction processor by registering the commands of the given {@link InteractionModule} instances,
      * and setting up event listeners with the provided JDA bot instance.
      *
-     * @param bot     The JDA bot instance to register commands with.
+     * @param builder The JDA builder to register the listener with.
      * @param modules The {@link InteractionModule} instances whose annotated methods will be registered.
+     * @return The commands to send to Discord once the bot is built.
      */
     // TODO if error come from JDA we dont know which interaction caused it
     // TODO maybe cache the "global" event to avoid needing to recheck each time
-    public static void initialize(JDA bot, List<Object> modules) {
+    public static Collection<CommandData> initialize(JDABuilder builder, List<Object> modules) {
         Map<String, CommandData> commands = new HashMap<>();
         final Pattern UPPERCASE_SPLIT_PATTERN = Pattern.compile("(?=\\p{Upper})");
         for (Object module : modules) {
@@ -107,8 +109,8 @@ public class InteractionProcessor {
             } catch (Exception e) { Log.warn("An error occurred while registering an interaction.", e); }}
         }
         
-        bot.updateCommands().addCommands(commands.values()).queue();
-        bot.addEventListener(new InteractionListener());
+        builder.addEventListeners(new InteractionListener());
+        return commands.values();
     }
 
     private static void processCommand(SlashCommandInteraction commandAnnotation, Object module, Method method, Map<String, CommandData> commands, Pattern UPPERCASE_SPLIT_PATTERN) throws IllegalAccessException {

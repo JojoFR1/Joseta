@@ -5,6 +5,7 @@ import dev.jojofr.joseta.annotations.types.EventHandler;
 import dev.jojofr.joseta.annotations.types.EventPriority;
 import dev.jojofr.joseta.utils.Log;
 import net.dv8tion.jda.api.JDA;
+import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.events.GatewayPingEvent;
 import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.StatusChangeEvent;
@@ -43,12 +44,12 @@ public class EventProcessor {
     
     /**
      * Initializes the event processor by registering the events of the given {@link EventModule} instances, and setting up
-     * event listeners with the provided JDA bot instance.
+     * event listeners with the provided JDA builder.
      *
-     * @param bot     The JDA bot instance to register events with.
+     * @param builder The JDA builder to register events with.
      * @param modules The {@link EventModule} instances whose annotated methods will be registered.
      */
-    public static void initialize(JDA bot, List<Object> modules) {
+    public static void initialize(JDABuilder builder, List<Object> modules) {
         for (Object module : modules) {
             Class<?> eventClass = module.getClass();
             for (Method method : eventClass.getMethods()) { try {
@@ -82,7 +83,7 @@ public class EventProcessor {
         for (List<Event> events : eventMethods.values())
             events.sort(Comparator.comparingInt(e -> e.getPriority().ordinal()));
         
-        bot.addEventListener(new EventProcessor.EventListener());
+        builder.addEventListeners(new EventProcessor.EventListener());
     }
     
     private static class EventListener extends ListenerAdapter {

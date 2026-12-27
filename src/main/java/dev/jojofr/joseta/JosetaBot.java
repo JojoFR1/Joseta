@@ -14,6 +14,7 @@ import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.JDABuilder;
 import net.dv8tion.jda.api.OnlineStatus;
 import net.dv8tion.jda.api.entities.Activity;
+import net.dv8tion.jda.api.interactions.commands.build.CommandData;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
@@ -21,6 +22,7 @@ import okhttp3.OkHttpClient;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collection;
 import java.util.concurrent.TimeUnit;
 
 public class JosetaBot {
@@ -50,7 +52,7 @@ public class JosetaBot {
             System.exit(1);
         }
         
-        botInstance = JDABuilder.createDefault(env.get("TOKEN"))
+        JDABuilder builder = JDABuilder.createDefault(env.get("TOKEN"))
             .setMemberCachePolicy(MemberCachePolicy.ALL)
             .enableIntents(
                 GatewayIntent.GUILD_MESSAGES,
@@ -61,11 +63,14 @@ public class JosetaBot {
                 CacheFlag.VOICE_STATE
             )
             .setStatus(OnlineStatus.DO_NOT_DISTURB)
-            .setActivity(Activity.watching("🇫🇷 Mindustry France."))
-            .build();
+            .setActivity(Activity.watching("🇫🇷 Mindustry France."));
         
-        InteractionProcessor.initialize(botInstance, Modules.interactions());
-        EventProcessor.initialize(botInstance, Modules.events());
+        // The listeners must exist before build(): it connects in the background, and events received before them are lost
+        Collection<CommandData> commands = InteractionProcessor.initialize(builder, Modules.interactions());
+        EventProcessor.initialize(builder, Modules.events());
+        
+        botInstance = builder.build();
+        botInstance.updateCommands().addCommands(commands).queue();
         
         registerShutdown(botInstance);
         
